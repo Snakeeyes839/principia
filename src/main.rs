@@ -12,7 +12,7 @@ fn main() {
 fn run() -> Result<(), Box<dyn Error>> {
     let mut vector1 = PositionVector::new();
     let mut vector2 = PositionVector::new();
-    let mut vector3 = PositionVector::new();
+    //let mut vector3 = PositionVector::new();
     
     vector1.set_magnitude(4.0);
     vector1.set_angle(53.0);

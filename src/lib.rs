@@ -72,20 +72,20 @@ impl PositionVector {
 	}
 }
 
-
-
 // Point from which multiple vectors can be applied
 #[derive(Debug)]
 pub struct PointOfApplication {
 	applied_vector: Vec<PositionVector>,
-	resultant: PositionVector,
+	resultant_vector: PositionVector,
+	scalar_value: f64,
 }
 
 impl PointOfApplication {
 	pub fn new() -> PointOfApplication{
 		PointOfApplication {
 			applied_vector: vec!(),
-			resultant: PositionVector::new(),
+			resultant_vector: PositionVector::new(),
+			scalar_value: 0.0,
 		}
 	}
 
@@ -93,41 +93,82 @@ impl PointOfApplication {
 		self.applied_vector.push(v);
 	}
 
-	pub fn vector_addition<'a>(&'a mut self) -> &'a PositionVector {
-		let i = self.applied_vector.iter().map(|u_v| u_v.unit_vector.i).sum();
-		let j = self.applied_vector.iter().map(|u_v| u_v.unit_vector.j).sum();
-
-		self.resultant = PositionVector::new();
-		self.resultant.set_unit_vector(i, j);
-		
-		&self.resultant
-	}
-
-	pub fn vector_subtraction<'a>(&'a self) -> &'a PositionVector {
-		// Not communicative, would need to select an order for Vectors
-		unimplemented!();
-	}
-
-	pub fn scalar_product(&self) -> Option<f64> {
-		// Only can be applied to two vectors
-		if self.applied_vector.len() == 2 {
-			let magAB: f64 = self.applied_vector.iter().map(|u_v| u_v.magnitude).product();
-			let mut iter = self.applied_vector.iter();
-
-			let angle_a = iter.next()
-							  .unwrap()
-							  .angle;
-
-			let angle_b = iter.next()
-							  .unwrap()
-							  .angle;
-
-			let angle_diff = (angle_b - angle_a) * (consts::PI / 180.0);
-
-			return Some(round_n_decimal_places(magAB * angle_diff.cos(), NUM_DECIMALS))
+	pub fn vector_addition<'a>(&'a mut self) -> Option<&'a PositionVector> {
+		if self.applied_vector.len() == 0 {
+			return None;
 		}
-		None
+
+		let mut i = 0.0;
+		let mut j = 0.0;
+
+		// Communicative, order does not matter. Add the i and j components
+		self.applied_vector.iter().for_each(|u_v| {
+			i = i + u_v.unit_vector.i;
+			j = j + u_v.unit_vector.j;
+		});
+
+		self.resultant_vector = PositionVector::new();
+
+		// This will set the unit vector and calculate the magnitude and angle
+		self.resultant_vector.set_unit_vector(i, j);
+		
+		Some(&self.resultant_vector)
+	}
+
+	pub fn vector_subtraction<'a>(&'a mut self) -> Option<&'a PositionVector> {
+			if self.applied_vector.len() == 0 {
+			return None;
+		}	
+
+		let mut iter = self.applied_vector.iter();
+
+		let vec_a = iter.next().unwrap();
+	
+		let mut i = 0.0;
+		let mut j = 0.0;
+
+		// Not Communicative, order does not matter. Add the i and j components
+		iter.for_each(|u_v| {
+			i = i + u_v.unit_vector.i;
+			j = j + u_v.unit_vector.j;
+		});
+
+		// Subtract the sum of the remaining vectors from the first
+		let i = vec_a.unit_vector.i - i;
+		let j = vec_a.unit_vector.j - j;
+
+		
+		// This will set the unit vector and calculate the magnitude and angle
+		self.resultant_vector.set_unit_vector(i, j);
+
+		Some(&self.resultant_vector)
+	}
+
+	pub fn scalar_product<'a>(&'a mut self) -> Option<&'a f64> {
+		// Only applied to two vectors
+		if self.applied_vector.len() != 2 {
+			return None;
+		}
+
+		let mag_ab: f64 = self.applied_vector.iter().map(|u_v| u_v.magnitude).product();
+		let mut iter = self.applied_vector.iter();
+
+		let angle_a = iter.next()
+							.unwrap()
+							.angle;
+
+		let angle_b = iter.next()
+							.unwrap()
+							.angle;
+
+		let angle_diff = (angle_b - angle_a) * (consts::PI / 180.0);
+
 		// MagnitudeA * MagnitudeB * cos(angle_betweenAB)
+		// Alternatively, A (dot) B = AxBx + AyBy + AzBz
+		self.scalar_value = round_n_decimal_places(mag_ab * angle_diff.cos(), NUM_DECIMALS);
+
+		return Some(&self.scalar_value);
+		
 	}
 
 	pub fn vector_product<'a>(&'a self) -> &'a PositionVector {
@@ -136,6 +177,8 @@ impl PointOfApplication {
 		unimplemented!();
 	}
 }
+
+
 
 #[cfg(test)]
 mod tests {
@@ -254,7 +297,7 @@ mod tests {
 	fn adding_3_vectors() {
 		let vector1 = PositionVector {
 			magnitude: 10.5,
-			angle: 53.0, 
+			angle: 53.01, 
 			unit_vector: UnitVector{i: 6.32, j: 8.39}
 		};
 
@@ -278,7 +321,7 @@ mod tests {
 
 
 		assert_eq!(
-			*point.vector_addition(), 
+			*point.vector_addition().unwrap(), 
 			PositionVector{
 				magnitude: 20.15,
 				angle: 10.35, 
@@ -287,7 +330,72 @@ mod tests {
 	}
 
 	#[test]
-	fn one_scalar_product() {
+	fn subtracting_0_vectors() {
+		let mut point = PointOfApplication::new();
+
+		assert_eq!(
+			point.vector_subtraction(), 
+			None);
+	}
+
+	#[test]
+	fn subtracting_1_vectors() {
+		let vector1 = PositionVector {
+			magnitude: 10.5,
+			angle: 53.01, 
+			unit_vector: UnitVector{i: 6.32, j: 8.39}
+		};
+
+		let mut point = PointOfApplication::new();
+
+		point.append_vector(vector1);
+
+		assert_eq!(
+			*point.vector_subtraction().unwrap(), 
+			PositionVector{
+				magnitude: 10.5,
+				angle: 53.01, 
+				unit_vector: UnitVector{i: 6.32, j: 8.39}
+			});
+	}
+
+	#[test]
+	fn subtracting_3_vectors() {
+		let vector1 = PositionVector {
+			magnitude: 10.5,
+			angle: 53.01, 
+			unit_vector: UnitVector{i: 6.32, j: 8.39}
+		};
+
+		let vector2 = PositionVector {
+			magnitude: 16.1,
+			angle: -33.0, 
+			unit_vector: UnitVector{i: 13.5, j: -8.77}
+		};
+
+		let vector3 = PositionVector {
+			magnitude: 4.0,
+			angle: 90.0, 
+			unit_vector: UnitVector{i: 0.0, j: 4.0}
+		};
+
+		let mut point = PointOfApplication::new();
+
+		point.append_vector(vector1);
+		point.append_vector(vector2);
+		point.append_vector(vector3);
+
+		assert_eq!(
+			*point.vector_subtraction().unwrap(), 
+			PositionVector{
+				magnitude: 14.99,
+				angle: -61.38, 
+				unit_vector: UnitVector{i: -7.18, j: 13.16}
+			});
+	}
+
+	#[test]
+	fn one_scalar_product_returns_none() {
 		let vector1 = PositionVector {
 			magnitude: 5.0,
 			angle: 53.0, 
@@ -325,13 +433,13 @@ mod tests {
 		point.append_vector(vector2);
 
 		assert_eq!(
-			point.scalar_product(), 
-			Some(4.50)
+			*point.scalar_product().unwrap(), 
+			4.50
 		);
 	}
 
 	#[test]
-	fn three_scalar_product() {
+	fn three_scalar_product_returns_none() {
 		let vector1 = PositionVector {
 			magnitude: 5.0,
 			angle: 53.0, 

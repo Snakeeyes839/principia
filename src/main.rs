@@ -14,12 +14,8 @@ fn run() -> Result<(), Box<dyn Error>> {
     let i = 10110.001;
     let j = 1.1111110;
     let k = 501.042;
-    let l = 0.899;
+    let l = 10.;
 
-    println!("{} sigfigs {}", i.to_string(), sigfig::significant_figures(i));
-    println!("{} sigfigs {}", j.to_string(), sigfig::significant_figures(j));
-    println!("{} sigfigs {}", k.to_string(), sigfig::significant_figures(k));
-    println!("{} sigfigs {}", l.to_string(), sigfig::significant_figures(l));
 
     //let mut vector1 = PositionVector::new();
     //let mut vector2 = PositionVector::new();

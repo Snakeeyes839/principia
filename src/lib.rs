@@ -3,89 +3,182 @@
 /// Currently SigFig only accepts floats and will only consider non-zero values after the decimal point significant
 /// 
 ///
-pub mod sigfig {	
-	pub fn significant_figures(value: f64) -> u32 {
-		// Remove the negative sign with abs() and convert to a string
-		let value_string = value.abs().to_string();
+pub mod sigfig {
+	use std::str::FromStr;
 
-		// Find the decimal. If the decimal is the last char then return the string length - 1
-		let offset = value_string.find(".").unwrap_or(value_string.len());
+	struct ValueComponents {
+		value_str: String,
+		decimal_offset: usize,
+		left_of_decimal_str: String,
+		right_of_decimal_str: String,
+	}
 
-		let mut before_decimal = &value_string[..offset];
-		let mut after_decimal = "";
-		let mut sigfigs_before: usize;
-		let mut sigfigs_after: usize;
-
-		
-		// If the offset is 1, determine if the value before the decimal is nonzero
-		// If sigfigs_before is zero then we have no sigfigs before decimal
-		if offset <= 1  {
-  			sigfigs_before = before_decimal.find("0").unwrap_or(offset);
-		} else {
-			sigfigs_before = before_decimal.len();
-		}
-
-		// Check if there is a value after the decimal, we will first assume all 
-		// nonzero values after the decimal is significant until checked further
-		if offset < value_string.len(){
-			after_decimal = &value_string[offset+1..];
-			sigfigs_after = after_decimal.len();					
-		} else {
-			sigfigs_after = 0;
-		}
-
-		// Determine the exact number of sigfigs and return the value
-		if sigfigs_before > 0 && sigfigs_after > 0 {
-			return (sigfigs_before + sigfigs_after) as u32;
-
-		} else if sigfigs_before > 0 && sigfigs_after == 0 {
-			loop {
-				if before_decimal.ends_with("0") {
-					sigfigs_before = sigfigs_before - 1;
-					before_decimal = &before_decimal[..sigfigs_before];
-				} else {
-					break;
-				}
+	impl ValueComponents {
+		fn new() -> ValueComponents {	
+			ValueComponents {
+				value_str: String::new(),
+				decimal_offset: 0,
+				left_of_decimal_str: String::new(),
+				right_of_decimal_str: String::new(),
 			}
-			return sigfigs_before as u32;
-
-		} else if sigfigs_before == 0 && sigfigs_after > 0 {
-			loop {
-				if after_decimal.starts_with("0") {
-					sigfigs_after = sigfigs_after - 1;
-					after_decimal = &after_decimal[1..];
-				} else {
-					break;
-				}
-			}
-			return sigfigs_after as u32;
-
-		} else {
-			return 0;
 		}
 	}
 
-	pub fn reduce_to_least_sigfigs(value: &f64, sigfigs: &u32) -> f64 {
-		let is_neg = value.is_sign_negative();
-	
-		// Remove the negative sign with abs() and convert to a string
-		let value_string = value.abs().to_string();
+	fn breakdown_value_to_components(value: f64) -> ValueComponents {
+		let mut components = ValueComponents::new();
 
-		// Find the decimal. If the decimal is the last char then return the string length - 1
-		let offset = value_string.find(".").unwrap_or(value_string.len()) as u32;
+		// Turn the value to a string and find the decimal
+		components.value_str = value.abs().to_string();
+		components.decimal_offset = components.value_str.find(".").unwrap_or(components.value_str.len());
+		
+		// Breakdown String into before and after decimal
+		components.left_of_decimal_str = components.value_str[..components.decimal_offset].to_string();
 
-		let reduced_value: f64;
-
-		if offset == *sigfigs {
-			reduced_value = value.round();
-		} else if offset > *sigfigs {
-			let pow = (offset-*sigfigs) as i32;
-			reduced_value = (value / (10.0_f64).powi(pow)).round() * (10.0_f64).powi(pow);
-		} else {
-			reduced_value = 9999999.0;
+		if components.decimal_offset < components.value_str.len(){
+			components.right_of_decimal_str = components.value_str[components.decimal_offset+1..].to_string();
 		}
 
-		return reduced_value;
+		// If the left of the decimal place has 1 digit, check if it is 0.
+		// If its 0 set the before decimal string to an empty string, and
+		// the offset to 0, else do nothing
+		if components.decimal_offset <= 1  {
+  			if let Some(_) = components.left_of_decimal_str.find("0") {
+				  components.left_of_decimal_str = String::new();
+				  components.decimal_offset = 0;
+			}
+		}
+
+		components
+	}
+
+	fn sigfigs_left_of_decimal(mut sigfigs: usize, mut string: String) -> usize {
+		loop {
+			if string.ends_with("0") {
+				sigfigs = sigfigs - 1;
+				string = string[..sigfigs].to_string();
+			} else {
+				return sigfigs;
+			}
+		}
+	}
+
+	fn sigfigs_right_of_decimal(mut sigfigs: usize, mut string: String) -> usize {
+		loop {
+			if string.starts_with("0") {
+				sigfigs = sigfigs - 1;
+				string = string[1..].to_string();
+			} else {
+				return sigfigs;
+			}
+		}
+	}
+
+	fn reduce_left_of_decimal(mut string: String) -> String {
+		loop {
+			if string.ends_with("0") {
+				string = string[..string.len()-1].to_string();
+			} else {
+				return string;
+			}
+		}
+	}
+
+	fn reduce_right_of_decimal(mut string: String) -> String {
+		loop {
+			if string.starts_with("0") {
+				string = string[1..].to_string();
+			} else {
+				return string;
+			}
+		}
+	}
+
+	/// Get the number of significant figures of the value
+	pub fn get_sigfigs(value: f64) -> u32 {
+		let components = breakdown_value_to_components(value);
+		let mut left_sigfigs: usize;
+		let mut right_sigfigs: usize;
+
+		let total_sigfigs: usize;
+
+		// breakdown_value_to_components() should have a string of size 0 if
+		// there are no significant digits to the left or right of the decimal, any if there
+		// are nonzero values to the left or right we will set sigfigs to the len() and reduce
+		// the value as necessary below
+		left_sigfigs  = components.left_of_decimal_str.len();
+		right_sigfigs = components.right_of_decimal_str.len();			
+		
+		if left_sigfigs > 0 && right_sigfigs > 0 {
+			// A  left and right value means all numbers between are significant
+			total_sigfigs = left_sigfigs + right_sigfigs;
+
+		} else if left_sigfigs > 0 && right_sigfigs == 0 {
+			//  left values only means we reduce the right most zeroes and count the digits remaining
+			let left_str  = components.left_of_decimal_str;
+			total_sigfigs = sigfigs_left_of_decimal(left_sigfigs, left_str);
+
+		} else if left_sigfigs == 0 && right_sigfigs > 0 {
+			//  right values only means we reduce the left most zeroes and count the digits remaining
+			let right_str = components.right_of_decimal_str;
+			total_sigfigs = sigfigs_right_of_decimal(right_sigfigs, right_str);
+
+		} else {
+			total_sigfigs = 0;
+		}
+
+		total_sigfigs as u32
+	}
+
+	/// Reduce a value down to the number of significant figures specified
+	pub fn reduce(value: &f64, sigfigs: &u32) -> f64 {	
+		let components = breakdown_value_to_components(*value);
+
+		let is_neg = value.is_negative();
+
+		let reduced_value: f64;
+		let offset = components.decimal_offset as u32;
+
+		if *value == 0.0 {
+			return 0.0;
+		}
+		
+		if offset == *sigfigs {
+			// With the number of sigfigs specified we only need to round the value
+			reduced_value = value.round();
+		} else if offset > *sigfigs {
+			// The integer value of the given value is larger than the sigfigs,
+			// reduce it, round it, and increase back to the proper size 
+			let pow = (offset - *sigfigs) as i32;
+			reduced_value = (value / (10.0_f64).powi(pow)).round() * (10.0_f64).powi(pow);
+		} else {
+			// The decimal place needs to be considered, but it gets tricky with left most zeros
+			// TODO: Clean this code to be clearer, better written, and easier to read
+			if components.left_of_decimal_str.len() == 0 {
+				let pow: i32;
+
+				let reduced_right_value_str = &reduce_right_of_decimal(components.right_of_decimal_str.to_string());
+				let rrv: f64; // rounded, reduced value
+
+				if reduced_right_value_str.len() > *sigfigs as usize {
+					pow = reduced_right_value_str.len() as i32 - *sigfigs as i32;
+					rrv = (f64::from_str(reduced_right_value_str).unwrap() / (10.0_f64).powi(pow)).round() * (10.0_f64).powi(pow);
+
+				} else {
+					pow = components.right_of_decimal_str.len() as i32;
+					rrv = f64::from_str(reduced_right_value_str).unwrap().round();
+				}
+				
+				reduced_value = rrv / (10.0_f64).powi(components.right_of_decimal_str.len() as i32);
+			} else {
+				let pow = (*sigfigs - offset) as i32;
+				reduced_value = (value * (10.0_f64).powi(pow)).round() / (10.0_f64).powi(pow);
+			}
+		}
+		if is_neg && reduced_value.is_positive() {
+			return reduced_value * -1.0;
+		}
+
+		reduced_value
 	}
 
 	#[cfg(test)]
@@ -94,107 +187,107 @@ pub mod sigfig {
 
 		#[test]
 		fn sigfig_0_0() {
-			assert_eq!(significant_figures(0.0), 0);
+			assert_eq!(get_sigfigs(0.0), 0);
 		}
 
 		#[test]
 		fn sigfig_1() {
-			assert_eq!(significant_figures(1.), 1);
+			assert_eq!(get_sigfigs(1.), 1);
 		}
 
 		#[test]
 		fn sigfig_1000_00() {
-			assert_eq!(significant_figures(1000.00), 1);
+			assert_eq!(get_sigfigs(1000.00), 1);
 		}
 
 		#[test]
 		fn sigfig_1001() {
-			assert_eq!(significant_figures(1001.), 4);
+			assert_eq!(get_sigfigs(1001.), 4);
 		}
 
 		#[test]
 		fn sigfig_100100() {
-			assert_eq!(significant_figures(100100.), 4);
+			assert_eq!(get_sigfigs(100100.), 4);
 		}
 
 		#[test]
 		fn sigfig_100100_1() {
-			assert_eq!(significant_figures(100100.1), 7);
+			assert_eq!(get_sigfigs(100100.1), 7);
 		}
 
 		#[test]
 		fn sigfig_neg_666() {
-			assert_eq!(significant_figures(-666.), 3);
+			assert_eq!(get_sigfigs(-666.), 3);
 		}
 
 		#[test]
 		fn sigfig_dec_899() {
-			assert_eq!(significant_figures(0.899), 3);
+			assert_eq!(get_sigfigs(0.899), 3);
 		}
 
 		#[test]
 		fn sigfig_dec_000899() {
-			assert_eq!(significant_figures(0.000899), 3);
+			assert_eq!(get_sigfigs(0.000899), 3);
 		}
 
 		#[test]
 		fn sigfig_neg_dec_000899() {
-			assert_eq!(significant_figures(-0.000899), 3);
+			assert_eq!(get_sigfigs(-0.000899), 3);
 		}
 
 		#[test]
 		fn reduce_sigfig_0_0() {
-			assert_eq!(reduce_to_least_sigfigs(&0.0, &3), 3.0);
+			assert_eq!(reduce(&0.0, &3), 0.0);
 		}		
 
 		#[test]
 		fn reduce_sigfig_1() {
-			assert_eq!(reduce_to_least_sigfigs(&1., &1), 1.0);
+			assert_eq!(reduce(&1., &2), 1.0);
 		}
 
 		#[test]
 		fn reduce_sigfig_8010_00() {
-			assert_eq!(reduce_to_least_sigfigs(&8010.00, &2), 8000.0);
+			assert_eq!(reduce(&8010.00, &2), 8000.0);
 		}
 
 		#[test]
 		fn reduce_sigfig_7031() {
-			assert_eq!(reduce_to_least_sigfigs(&7031., &4), 7031.);
+			assert_eq!(reduce(&7031., &4), 7031.);
 		}
 
 		#[test]
 		fn reduce_sigfig_180100() {
-			assert_eq!(reduce_to_least_sigfigs(&180100., &1), 200000.0);
+			assert_eq!(reduce(&180100., &1), 200000.0);
 		}
 
 		#[test]
 		fn reduce_sigfig_123600_1() {
-			assert_eq!(reduce_to_least_sigfigs(&123600.1, &3), 124000.0);
+			assert_eq!(reduce(&123600.1, &3), 124000.0);
 		}
 
 		#[test]
 		fn reduce_sigfig_neg_666() {
-			assert_eq!(reduce_to_least_sigfigs(&-666., &2), -670.0);
+			assert_eq!(reduce(&-666., &2), -670.0);
 		}
 		
 		#[test]
 		fn reduce_sigfig_dec_000899() {
-			assert_eq!(reduce_to_least_sigfigs(&0.000899, &3), 0.000899);
+			assert_eq!(reduce(&0.000899, &3), 0.000899);
 		}
 
 		#[test]
-		fn reduce_sigfig_neg_dec_000899() {
-			assert_eq!(reduce_to_least_sigfigs(&-0.899, &3), -0.899);
+		fn reduce_sigfig_neg_dec_899() {
+			assert_eq!(reduce(&-0.899, &1), -0.9);
 		}
 
 		#[test]
 		fn reduce_sigfig_neg_36_000899() {
-			assert_eq!(reduce_to_least_sigfigs(&-36.0899, &4), -36.09);
+			assert_eq!(reduce(&-36.0899, &4), -36.09);
 		}
 
 		#[test]
 		fn reduce_sigfig_neg_500_009() {
-			assert_eq!(reduce_to_least_sigfigs(&-500.009, &1), -500.0);
+			assert_eq!(reduce(&-500.009, &1), -500.0);
 		}
 	}
 }
@@ -255,14 +348,14 @@ pub mod vector {
 		}
 
 		fn update_sig_figs(&mut self, value: f64) {
-			let num_of_sigfigs = sigfig::significant_figures(value);
+			let num_of_sigfigs = sigfig::get_sigfigs(value);
 			if self.sig_figs == 0 || self.sig_figs > num_of_sigfigs {
 				self.sig_figs = num_of_sigfigs;
 			}
 		}
 
 		pub fn get_magnitude(self) -> f64 {
-			sigfig::reduce_to_least_sigfigs(&self.magnitude, &self.sig_figs)
+			sigfig::reduce(&self.magnitude, &self.sig_figs)
 		}
 
 		/// Set the magnitude of the Position Vector and recalculates the Unit Vector

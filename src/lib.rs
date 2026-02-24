@@ -29,7 +29,7 @@ pub mod sigfig {
 
 		// Turn the value to a string and find the decimal
 		components.value_str = value.abs().to_string();
-		components.decimal_offset = components.value_str.find(".").unwrap_or(components.value_str.len());
+		components.decimal_offset = components.value_str.find(".").unwrap_or_else(|| components.value_str.len());
 		
 		// Breakdown String into before and after decimal
 		components.left_of_decimal_str = components.value_str[..components.decimal_offset].to_string();
@@ -51,26 +51,14 @@ pub mod sigfig {
 		components
 	}
 
-	fn sigfigs_left_of_decimal(mut sigfigs: usize, mut string: String) -> usize {
-		loop {
-			if string.ends_with("0") {
-				sigfigs = sigfigs - 1;
-				string = string[..sigfigs].to_string();
-			} else {
-				return sigfigs;
-			}
-		}
+	fn sigfigs_left_of_decimal(string: String) -> usize {
+		let new_string = reduce_left_of_decimal(string);
+		new_string.len()
 	}
 
-	fn sigfigs_right_of_decimal(mut sigfigs: usize, mut string: String) -> usize {
-		loop {
-			if string.starts_with("0") {
-				sigfigs = sigfigs - 1;
-				string = string[1..].to_string();
-			} else {
-				return sigfigs;
-			}
-		}
+	fn sigfigs_right_of_decimal(string: String) -> usize {
+		let new_string = reduce_right_of_decimal(string);
+		new_string.len()
 	}
 
 	fn reduce_left_of_decimal(mut string: String) -> String {
@@ -96,8 +84,8 @@ pub mod sigfig {
 	/// Get the number of significant figures of the value
 	pub fn get_sigfigs(value: f64) -> u32 {
 		let components = breakdown_value_to_components(value);
-		let mut left_sigfigs: usize;
-		let mut right_sigfigs: usize;
+		let left_sigfigs: usize;
+		let right_sigfigs: usize;
 
 		let total_sigfigs: usize;
 
@@ -115,12 +103,12 @@ pub mod sigfig {
 		} else if left_sigfigs > 0 && right_sigfigs == 0 {
 			//  left values only means we reduce the right most zeroes and count the digits remaining
 			let left_str  = components.left_of_decimal_str;
-			total_sigfigs = sigfigs_left_of_decimal(left_sigfigs, left_str);
+			total_sigfigs = sigfigs_left_of_decimal(left_str);
 
 		} else if left_sigfigs == 0 && right_sigfigs > 0 {
 			//  right values only means we reduce the left most zeroes and count the digits remaining
 			let right_str = components.right_of_decimal_str;
-			total_sigfigs = sigfigs_right_of_decimal(right_sigfigs, right_str);
+			total_sigfigs = sigfigs_right_of_decimal(right_str);
 
 		} else {
 			total_sigfigs = 0;
@@ -133,7 +121,7 @@ pub mod sigfig {
 	pub fn reduce(value: &f64, sigfigs: &u32) -> f64 {	
 		let components = breakdown_value_to_components(*value);
 
-		let is_neg = value.is_negative();
+		let is_neg = value.is_sign_negative();
 
 		let reduced_value: f64;
 		let offset = components.decimal_offset as u32;
@@ -152,29 +140,31 @@ pub mod sigfig {
 			reduced_value = (value / (10.0_f64).powi(pow)).round() * (10.0_f64).powi(pow);
 		} else {
 			// The decimal place needs to be considered, but it gets tricky with left most zeros
+			// If the value is larger than sigfigs we need to adjust the value, round, and set
+			// it back to the proper size. otherwise we can just round the value
 			// TODO: Clean this code to be clearer, better written, and easier to read
 			if components.left_of_decimal_str.len() == 0 {
 				let pow: i32;
+				let rrv: f64; // rounded, reduced value
 
 				let reduced_right_value_str = &reduce_right_of_decimal(components.right_of_decimal_str.to_string());
-				let rrv: f64; // rounded, reduced value
 
 				if reduced_right_value_str.len() > *sigfigs as usize {
 					pow = reduced_right_value_str.len() as i32 - *sigfigs as i32;
 					rrv = (f64::from_str(reduced_right_value_str).unwrap() / (10.0_f64).powi(pow)).round() * (10.0_f64).powi(pow);
 
 				} else {
-					pow = components.right_of_decimal_str.len() as i32;
 					rrv = f64::from_str(reduced_right_value_str).unwrap().round();
 				}
 				
+				// This sets the reduced value to have the proper value in the decimal place
 				reduced_value = rrv / (10.0_f64).powi(components.right_of_decimal_str.len() as i32);
 			} else {
 				let pow = (*sigfigs - offset) as i32;
 				reduced_value = (value * (10.0_f64).powi(pow)).round() / (10.0_f64).powi(pow);
 			}
 		}
-		if is_neg && reduced_value.is_positive() {
+		if is_neg && reduced_value.is_sign_positive() {
 			return reduced_value * -1.0;
 		}
 
@@ -296,6 +286,7 @@ pub mod sigfig {
 pub mod vector {
 	use super::sigfig;
 	use std::ops::Add;
+	use std::ops::Sub;
 
 	const NUM_DECIMALS: i32 = 2;
 
@@ -305,7 +296,7 @@ pub mod vector {
 		f64::trunc((a * precision).round()) / precision
 	}
 
-	#[derive(PartialEq, Debug)]
+	#[derive(PartialEq, Debug, Clone, Copy)]
 	struct UnitVector {
 		i: f64,
 		j: f64,
@@ -313,7 +304,7 @@ pub mod vector {
 	}
 
 	/// A Vector with Magnitude, Angle, and a Unit Vector (i, j, k) components
-	#[derive(PartialEq, Debug)]
+	#[derive(PartialEq, Debug, Clone, Copy)]
 	pub struct PositionVector {
 		magnitude: f64,
 		angle: f64,
@@ -337,6 +328,22 @@ pub mod vector {
 		}
 	}
 
+	impl Sub for PositionVector {
+		type Output = PositionVector;
+
+		fn sub (self, other: PositionVector) -> PositionVector {
+			let i = self.unit_vector.i - other.unit_vector.i;
+			let j = self.unit_vector.j - other.unit_vector.j;
+
+			let mut vector = PositionVector::new();
+
+			// This will set the unit vector and calculate the magnitude and angle
+			vector.set_unit_vector(i, j);
+
+			vector
+		}
+	}
+	
 	impl PositionVector {
 		pub fn new() -> PositionVector {
 			PositionVector {
@@ -421,6 +428,7 @@ pub mod vector {
 		applied_vector: Vec<PositionVector>,
 		resultant_vector: PositionVector,
 		scalar_value: f64,
+		//product_vector: PositionVector,
 	}
 
 	impl PointOfApplication {
@@ -429,6 +437,7 @@ pub mod vector {
 				applied_vector: vec!(),
 				resultant_vector: PositionVector::new(),
 				scalar_value: 0.0,
+				//product_vector: PositionVector::new(),
 			}
 		}
 
@@ -461,32 +470,19 @@ pub mod vector {
 		///
 		///	let mut resultant_vector = PositionVector::new();
 		///
-		/// resultant_vector.set_magnitude(14.14);
-		/// resultant_vector.set_angle(45.0);
+		/// resultant_vector.set_unit_vector(10.0, 10.0);
 		///
 		/// assert_eq!(
 		///		*point.vector_addition().unwrap(), 
 		///		resultant_vector);
 		/// ```
 		pub fn vector_addition<'a>(&'a mut self) -> Option<&'a PositionVector> {
-			if self.applied_vector.len() == 0 {
-				return None;
-			}
 
-			let mut i = 0.0;
-			let mut j = 0.0;
+			let iter = self.applied_vector.iter();
 
 			// Communicative, order does not matter. Add the i and j components
-			self.applied_vector.iter().for_each(|u_v| {
-				i = i + u_v.unit_vector.i;
-				j = j + u_v.unit_vector.j;
-			});
+			self.resultant_vector = iter.fold(PositionVector::new(), |acc, v| acc + *v);
 
-			self.resultant_vector = PositionVector::new();
-
-			// This will set the unit vector and calculate the magnitude and angle
-			self.resultant_vector.set_unit_vector(i, j);
-		
 			Some(&self.resultant_vector)
 		}
 	
@@ -514,39 +510,25 @@ pub mod vector {
 		///
 		///	let mut resultant_vector = PositionVector::new();
 		///
-		/// resultant_vector.set_magnitude(14.14);
-		/// resultant_vector.set_angle(135.0);
+		/// resultant_vector.set_unit_vector(-10.0, 10.0);
 		///
 		/// assert_eq!(
 		///		*point.vector_subtraction().unwrap(), 
 		///		resultant_vector);
 		/// ```
 		pub fn vector_subtraction<'a>(&'a mut self) -> Option<&'a PositionVector> {
-				if self.applied_vector.len() == 0 {
-				return None;
-			}	
-
+			
 			let mut iter = self.applied_vector.iter();
 
-			let vec_a = iter.next().unwrap();
-	
-			let mut i = 0.0;
-			let mut j = 0.0;
+			let vec_a = match iter.next() {
+				Some(vec) => *vec,
+				None => return None,
+			};
 
-			// Not Communicative, order does not matter. Add the i and j components
-			iter.for_each(|u_v| {
-				i = i + u_v.unit_vector.i;
-				j = j + u_v.unit_vector.j;
-			});
-
-			// Subtract the sum of the remaining vectors from the first
-			let i = vec_a.unit_vector.i - i;
-			let j = vec_a.unit_vector.j - j;
-
+			// Not Communicative, order does not matter. 
+			// The first element is going to be subtracted from
+			self.resultant_vector = iter.fold(vec_a, |acc, v| acc - *v);
 		
-			// This will set the unit vector and calculate the magnitude and angle
-			self.resultant_vector.set_unit_vector(i, j);
-
 			Some(&self.resultant_vector)
 		}
 		
@@ -601,13 +583,26 @@ pub mod vector {
 			self.scalar_value = round_n_decimal_places(mag_ab * radians_diff.cos(), NUM_DECIMALS);
 
 			return Some(&self.scalar_value);
-		
 		}
 
 		/// Unimplemented
-		pub fn vector_product<'a>(&'a self) -> &'a PositionVector {
+		pub fn vector_product<'a>(&'a self) -> Option<&'a PositionVector> {
+			// Only applied to two vectors
+			//if self.applied_vector.len() != 2 {
+			//	return None;
+			//}
+
+			//let vec_a: PositionVector = self.applied_vector[0];
+			//let vec_b: PositionVector = self.applied_vector[1];
+
 			// Not communicative, would need to select an order for Vectors
 			// Cx = AyBz - AzBy, Cy = AzBx - AxBz, Cz = AxBy - AyBx
+			//let i = (vec_a.j * vec_b.k) - (vec_a.k * vec_b.j)
+			//let j = (vec_a.k * vec_b.i) - (vec_a.i * vec_b.k)
+			//let k = (vec_a.i * vec_b.k) - (vec_a.k * vec_b.i)
+
+			//self.product_vector.set_unit_vectors(i, j, k);
+			//Some(&self.product_vector)
 			unimplemented!();
 		}
 	}
@@ -715,7 +710,7 @@ pub mod vector {
 		}
 
 		#[test]
-		fn adding_3_vectors() {
+		fn add_3_vectors() {
 			let vector1 = PositionVector {
 				magnitude: 10.5,
 				angle: 53.01, 
@@ -750,7 +745,7 @@ pub mod vector {
 					magnitude: 20.15,
 					angle: 10.35, 
 					unit_vector: UnitVector{i: 19.82, j: 3.62},
-					sig_figs: 4,
+					sig_figs: 3,
 				});
 		}
 
@@ -780,6 +775,40 @@ pub mod vector {
 					unit_vector: UnitVector{i: 19.82, j: -0.38},
 					sig_figs: 4,
 				});
+		}
+
+		#[test]
+		fn add_1_vectors() {
+			let vector1 = PositionVector {
+				magnitude: 10.5,
+				angle: 53.01, 
+				unit_vector: UnitVector{i: 6.32, j: 8.39},
+				sig_figs: 3,
+			};
+
+			let mut point = PointOfApplication::new();
+
+			point.append_vector(vector1);
+
+
+			assert_eq!(
+				*point.vector_addition().unwrap(), 
+				PositionVector{
+					magnitude: 10.5,
+					angle: 53.01, 
+					unit_vector: UnitVector{i: 6.32, j: 8.39},
+					sig_figs: 3,
+				});
+		}
+
+		#[test]
+		fn add_0_vectors() {
+			let mut point = PointOfApplication::new();
+
+			assert_eq!(
+				*point.vector_addition().unwrap(), 
+				PositionVector::new()
+			);
 		}
 
 		#[test]

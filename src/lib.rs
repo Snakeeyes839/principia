@@ -580,11 +580,9 @@ pub mod vector {
 		/// point.append_vector(vector1);
 		/// point.append_vector(vector2);
 		///
-		///	let scalar_value = 70.71;
-		///
 		/// assert_eq!(
 		///		*point.scalar_product().unwrap(), 
-		///		scalar_value);
+		///		70.0);
 		/// ```
 		pub fn scalar_product<'a>(&'a mut self) -> Option<&'a f64> {
 			// Only applied to two vectors

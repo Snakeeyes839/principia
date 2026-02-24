@@ -309,7 +309,7 @@ pub mod vector {
 		magnitude: f64,
 		angle: f64,
 		unit_vector: UnitVector,
-		sig_figs: u32,
+		sigfigs: u32,
 	}
 
 	impl Add for PositionVector {
@@ -350,32 +350,59 @@ pub mod vector {
 				magnitude: 0.0,
 				angle: 0.0,
 				unit_vector: UnitVector {i: 0.0, j: 0.0},
-				sig_figs: 0,
+				sigfigs: 0,
 			}
 		}
 
-		fn update_sig_figs(&mut self, value: f64) {
+		pub fn dot(&self, other: &PositionVector) -> f64 {
+			let scalar = self.unit_vector.i * other.unit_vector.i + 
+						 self.unit_vector.j * other.unit_vector.j; //+ 
+						 //self.unit_vector.k * other.unit_vector.k
+						 
+			let sigfigs = if self.sigfigs < other.sigfigs {
+				self.sigfigs
+			} else {
+				other.sigfigs
+			};
+
+			sigfig::reduce(&scalar, &sigfigs)
+		}
+
+		pub fn cross(&self, other: &PositionVector) -> PositionVector {
+			// Not communicative, would need to select an order for Vectors
+			// Cx = AyBz - AzBy, Cy = AzBx - AxBz, Cz = AxBy - AyBx
+			//let i = (self.unit_vector.j * other.unit_vector.k) - (self.unit_vector.k * other.unit_vector.j)
+			//let j = (self.unit_vector.k * other.unit_vector.i) - (self.unit_vector.i * other.unit_vector.k)
+			//let k = (self.unit_vector.i * other.unit_vector.k) - (self.unit_vector.k * other.unit_vector.i)
+			
+			//let v = PositionVector::new();
+			//v.set_unit_vectors(i, j, k);
+			//v
+			unimplemented!();
+		}
+
+		fn update_sigfigs(&mut self, value: f64) {
 			let num_of_sigfigs = sigfig::get_sigfigs(value);
-			if self.sig_figs == 0 || self.sig_figs > num_of_sigfigs {
-				self.sig_figs = num_of_sigfigs;
+			if self.sigfigs == 0 || self.sigfigs > num_of_sigfigs {
+				self.sigfigs = num_of_sigfigs;
 			}
 		}
 
 		pub fn get_magnitude(self) -> f64 {
-			sigfig::reduce(&self.magnitude, &self.sig_figs)
+			sigfig::reduce(&self.magnitude, &self.sigfigs)
 		}
 
 		/// Set the magnitude of the Position Vector and recalculates the Unit Vector
 		pub fn set_magnitude(&mut self, magnitude: f64) {
 			self.magnitude = magnitude.abs();
-			self.update_sig_figs(magnitude);
+			self.update_sigfigs(magnitude);
 			self.calc_unit_vector();
 		}
 	
 		/// Set the angle of the Position Vector and recalculates the Unit Vector
 		pub fn set_angle(&mut self, angle: f64) {
 			self.angle = angle;
-			self.update_sig_figs(angle);
+			self.update_sigfigs(angle);
 			self.calc_unit_vector();
 		}
 	
@@ -383,8 +410,8 @@ pub mod vector {
 		pub fn set_unit_vector(&mut self, i: f64, j: f64) {
 			self.unit_vector.i = round_n_decimal_places(i, NUM_DECIMALS);
 			self.unit_vector.j = round_n_decimal_places(j, NUM_DECIMALS);
-			self.update_sig_figs(i);
-			self.update_sig_figs(j);
+			self.update_sigfigs(i);
+			self.update_sigfigs(j);
 			self.calc_magnitude_and_angle();
 		}
 
@@ -565,24 +592,9 @@ pub mod vector {
 				return None;
 			}
 
-			let mag_ab: f64 = self.applied_vector.iter().map(|u_v| u_v.magnitude).product();
-			let mut iter = self.applied_vector.iter();
+			self.scalar_value = self.applied_vector[0].dot(&self.applied_vector[1]);
 
-			let angle_a = iter.next()
-								.unwrap()
-								.angle;
-
-			let angle_b = iter.next()
-								.unwrap()
-								.angle;
-
-			let radians_diff = (angle_b - angle_a).to_radians();
-
-			// MagnitudeA * MagnitudeB * cos(angle_betweenAB)
-			// Alternatively, A (dot) B = AxBx + AyBy + AzBz
-			self.scalar_value = round_n_decimal_places(mag_ab * radians_diff.cos(), NUM_DECIMALS);
-
-			return Some(&self.scalar_value);
+			Some(&self.scalar_value)
 		}
 
 		/// Unimplemented
@@ -592,16 +604,8 @@ pub mod vector {
 			//	return None;
 			//}
 
-			//let vec_a: PositionVector = self.applied_vector[0];
-			//let vec_b: PositionVector = self.applied_vector[1];
+			//self.product_vector = self.applied_vector[0].cross(&self.applied_vector[1]);
 
-			// Not communicative, would need to select an order for Vectors
-			// Cx = AyBz - AzBy, Cy = AzBx - AxBz, Cz = AxBy - AyBx
-			//let i = (vec_a.j * vec_b.k) - (vec_a.k * vec_b.j)
-			//let j = (vec_a.k * vec_b.i) - (vec_a.i * vec_b.k)
-			//let k = (vec_a.i * vec_b.k) - (vec_a.k * vec_b.i)
-
-			//self.product_vector.set_unit_vectors(i, j, k);
 			//Some(&self.product_vector)
 			unimplemented!();
 		}
@@ -623,7 +627,7 @@ pub mod vector {
 					magnitude: 0.0,
 					angle: 0.0, 
 					unit_vector: UnitVector{i: 0.0, j: 0.0},
-					sig_figs: 0,
+					sigfigs: 0,
 				});
 		}
 		
@@ -639,7 +643,7 @@ pub mod vector {
 					magnitude: 20.0,
 					angle: 0.0, 
 					unit_vector: UnitVector{i: 20.0, j: 0.0},
-					sig_figs: 1,
+					sigfigs: 1,
 				});
 		}
 
@@ -656,7 +660,7 @@ pub mod vector {
 					magnitude: 100.0,
 					angle: -90.0, 
 					unit_vector: UnitVector{i: 0.0, j: -100.0},
-					sig_figs: 1,
+					sigfigs: 1,
 				});
 		}
 
@@ -672,7 +676,7 @@ pub mod vector {
 					magnitude: 0.0,
 					angle: 15.0, 
 					unit_vector: UnitVector{i: 0.0, j: 0.0},
-					sig_figs: 2,
+					sigfigs: 2,
 				});
 		}
 
@@ -689,7 +693,7 @@ pub mod vector {
 					magnitude: 30.0,
 					angle: -15.0, 
 					unit_vector: UnitVector{i: 28.98, j: -7.76},
-					sig_figs: 1,
+					sigfigs: 1,
 				});
 		}
 
@@ -705,7 +709,7 @@ pub mod vector {
 					magnitude: 30.0,
 					angle: 126.87, 
 					unit_vector: UnitVector{i: -18.0, j: 24.0},
-					sig_figs: 2,
+					sigfigs: 2,
 				});
 		}
 
@@ -715,21 +719,21 @@ pub mod vector {
 				magnitude: 10.5,
 				angle: 53.01, 
 				unit_vector: UnitVector{i: 6.32, j: 8.39},
-				sig_figs: 3,
+				sigfigs: 3,
 			};
 
 			let vector2 = PositionVector {
 				magnitude: 16.1,
 				angle: -33.0, 
 				unit_vector: UnitVector{i: 13.5, j: -8.77},
-				sig_figs: 2,
+				sigfigs: 2,
 			};
 
 			let vector3 = PositionVector {
 				magnitude: 4.0,
 				angle: 90.0, 
 				unit_vector: UnitVector{i: 0.0, j: 4.0},
-				sig_figs: 1,
+				sigfigs: 1,
 			};
 
 			let mut point = PointOfApplication::new();
@@ -745,7 +749,7 @@ pub mod vector {
 					magnitude: 20.15,
 					angle: 10.35, 
 					unit_vector: UnitVector{i: 19.82, j: 3.62},
-					sig_figs: 3,
+					sigfigs: 3,
 				});
 		}
 
@@ -755,14 +759,14 @@ pub mod vector {
 				magnitude: 10.5,
 				angle: 53.01, 
 				unit_vector: UnitVector{i: 6.32, j: 8.39},
-				sig_figs: 3,
+				sigfigs: 3,
 			};
 
 			let vector2 = PositionVector {
 				magnitude: 16.1,
 				angle: -33.0, 
 				unit_vector: UnitVector{i: 13.5, j: -8.77},
-				sig_figs: 2,
+				sigfigs: 2,
 			};
 
 			let resulant = vector1 + vector2;
@@ -773,7 +777,7 @@ pub mod vector {
 					magnitude: 19.82,
 					angle: -1.1, 
 					unit_vector: UnitVector{i: 19.82, j: -0.38},
-					sig_figs: 4,
+					sigfigs: 4,
 				});
 		}
 
@@ -783,7 +787,7 @@ pub mod vector {
 				magnitude: 10.5,
 				angle: 53.01, 
 				unit_vector: UnitVector{i: 6.32, j: 8.39},
-				sig_figs: 3,
+				sigfigs: 3,
 			};
 
 			let mut point = PointOfApplication::new();
@@ -797,7 +801,7 @@ pub mod vector {
 					magnitude: 10.5,
 					angle: 53.01, 
 					unit_vector: UnitVector{i: 6.32, j: 8.39},
-					sig_figs: 3,
+					sigfigs: 3,
 				});
 		}
 
@@ -826,7 +830,7 @@ pub mod vector {
 				magnitude: 10.5,
 				angle: 53.01, 
 				unit_vector: UnitVector{i: 6.32, j: 8.39},
-				sig_figs: 3,
+				sigfigs: 3,
 			};
 
 			let mut point = PointOfApplication::new();
@@ -839,7 +843,7 @@ pub mod vector {
 					magnitude: 10.5,
 					angle: 53.01, 
 					unit_vector: UnitVector{i: 6.32, j: 8.39},
-					sig_figs: 3,
+					sigfigs: 3,
 				});
 		}
 
@@ -849,21 +853,21 @@ pub mod vector {
 				magnitude: 10.5,
 				angle: 53.01, 
 				unit_vector: UnitVector{i: 6.32, j: 8.39},
-				sig_figs: 3,
+				sigfigs: 3,
 			};
 
 			let vector2 = PositionVector {
 				magnitude: 16.1,
 				angle: -33.0, 
 				unit_vector: UnitVector{i: 13.5, j: -8.77},
-				sig_figs: 2,
+				sigfigs: 2,
 			};
 
 			let vector3 = PositionVector {
 				magnitude: 4.0,
 				angle: 90.0, 
 				unit_vector: UnitVector{i: 0.0, j: 4.0},
-				sig_figs: 1,
+				sigfigs: 1,
 			};
 
 			let mut point = PointOfApplication::new();
@@ -878,7 +882,7 @@ pub mod vector {
 					magnitude: 14.99,
 					angle: 118.62, 
 					unit_vector: UnitVector{i: -7.18, j: 13.16},
-					sig_figs: 3,
+					sigfigs: 3,
 				});
 		}
 
@@ -888,7 +892,7 @@ pub mod vector {
 				magnitude: 5.0,
 				angle: 53.0, 
 				unit_vector: UnitVector{i: 2.41, j: 3.19},
-				sig_figs: 1,
+				sigfigs: 1,
 			};
 
 			let mut point = PointOfApplication::new();
@@ -907,14 +911,14 @@ pub mod vector {
 				magnitude: 5.0,
 				angle: 53.0, 
 				unit_vector: UnitVector{i: 2.41, j: 3.19},
-				sig_figs: 1,
+				sigfigs: 1,
 			};
 
 			let vector2 = PositionVector {
 				magnitude: 4.0,
 				angle: 130.0, 
 				unit_vector: UnitVector{i: -3.21, j: 3.83},
-				sig_figs: 1,
+				sigfigs: 1,
 			};
 
 
@@ -925,7 +929,7 @@ pub mod vector {
 
 			assert_eq!(
 				*point.scalar_product().unwrap(), 
-				4.50
+				4.
 			);
 		}
 
@@ -935,21 +939,21 @@ pub mod vector {
 				magnitude: 5.0,
 				angle: 53.0, 
 				unit_vector: UnitVector{i: 2.41, j: 3.19},
-				sig_figs: 1,
+				sigfigs: 1,
 			};
 
 			let vector2 = PositionVector {
 				magnitude: 4.0,
 				angle: 130.0, 
 				unit_vector: UnitVector{i: -3.21, j: 3.83},
-				sig_figs: 1,
+				sigfigs: 1,
 			};
 
 			let vector3 = PositionVector {
 				magnitude: 4.0,
 				angle: 90.0, 
 				unit_vector: UnitVector{i: 0.0, j: 4.0},
-				sig_figs: 1,
+				sigfigs: 1,
 			};
 
 

@@ -301,12 +301,12 @@ pub mod vector {
 	struct UnitVector {
 		i: f64,
 		j: f64,
-		// k: f64,
+		k: f64,
 	}
 		
 	impl fmt::Display for UnitVector {
 		fn fmt (&self, f: &mut fmt::Formatter) -> fmt::Result {
-			write!(f, "({}i, {}j)", self.i, self.j)
+			write!(f, "({}i, {}j, {}k)", self.i, self.j, self.k)
 		}
 	}
 
@@ -314,7 +314,8 @@ pub mod vector {
 	#[derive(PartialEq, Debug, Clone, Copy)]
 	pub struct PositionVector {
 		magnitude: f64,
-		angle: f64,
+		theta: f64, // Angle from (x)i to (y)j to the Vector
+		phi: f64,	// Angle from (z)k to the Vector projected on the (x, y) plane
 		unit_vector: UnitVector,
 		sigfigs: u32,
 	}
@@ -325,11 +326,12 @@ pub mod vector {
 		fn add (self, other: PositionVector) -> PositionVector {
 			let i = self.unit_vector.i + other.unit_vector.i;
 			let j = self.unit_vector.j + other.unit_vector.j;
+			let k = self.unit_vector.k + other.unit_vector.k;
 
 			let mut vector = PositionVector::new();
 
 			// This will set the unit vector and calculate the magnitude and angle
-			vector.set_unit_vector(i, j);
+			vector.set_unit_vector(i, j, k);
 
 			vector
 		}
@@ -341,11 +343,12 @@ pub mod vector {
 		fn sub (self, other: PositionVector) -> PositionVector {
 			let i = self.unit_vector.i - other.unit_vector.i;
 			let j = self.unit_vector.j - other.unit_vector.j;
+			let k = self.unit_vector.k - other.unit_vector.k;
 
 			let mut vector = PositionVector::new();
 
 			// This will set the unit vector and calculate the magnitude and angle
-			vector.set_unit_vector(i, j);
+			vector.set_unit_vector(i, j, k);
 
 			vector
 		}
@@ -353,7 +356,7 @@ pub mod vector {
 
 	impl fmt::Display for PositionVector {
 		fn fmt (&self, f: &mut fmt::Formatter) -> fmt::Result {
-			write!(f, "Magnitude: {}\nAngle: {}\nUnit Vector {}", self.magnitude, self.angle, self.unit_vector)
+			write!(f, "Magnitude: {}\nTheta: {}\nPhi: {}\nUnit Vector {}", self.magnitude, self.theta, self.phi, self.unit_vector)
 		}
 	}
 	
@@ -361,16 +364,17 @@ pub mod vector {
 		pub fn new() -> PositionVector {
 			PositionVector {
 				magnitude: 0.0,
-				angle: 0.0,
-				unit_vector: UnitVector {i: 0.0, j: 0.0},
+				theta: 0.0,
+				phi: 0.0,
+				unit_vector: UnitVector {i: 0.0, j: 0.0, k: 0.0},
 				sigfigs: 0,
 			}
 		}
 
 		pub fn dot(&self, other: &PositionVector) -> f64 {
 			let scalar = self.unit_vector.i * other.unit_vector.i + 
-						 self.unit_vector.j * other.unit_vector.j; //+ 
-						 //self.unit_vector.k * other.unit_vector.k
+						 self.unit_vector.j * other.unit_vector.j + 
+						 self.unit_vector.k * other.unit_vector.k;
 						 
 			let sigfigs = if self.sigfigs < other.sigfigs {
 				self.sigfigs
@@ -396,7 +400,12 @@ pub mod vector {
 
 		fn update_sigfigs(&mut self, value: f64) {
 			let num_of_sigfigs = sigfig::get_sigfigs(value);
-			if self.sigfigs == 0 || self.sigfigs > num_of_sigfigs {
+
+			if num_of_sigfigs == 0 {
+				return;
+			}
+
+			if self.sigfigs == 0 ||  self.sigfigs > num_of_sigfigs {
 				self.sigfigs = num_of_sigfigs;
 			}
 		}
@@ -413,59 +422,81 @@ pub mod vector {
 		}
 	
 		/// Set the angle of the Position Vector and recalculates the Unit Vector
-		pub fn set_angle(&mut self, angle: f64) {
-			self.angle = angle;
-			self.update_sigfigs(angle);
+		pub fn set_angles(&mut self, theta: f64, phi: f64) {
+			self.theta = theta;
+			self.phi = phi;
+			self.update_sigfigs(theta);
+			self.update_sigfigs(phi);
 			self.calc_unit_vector();
 		}
 
 		/// Set the magnitude and angel of the Position Vector and recalculates the Unit Vector
-		pub fn set_magnitude_and_angle(&mut self, magnitude: f64, angle: f64) {
+		pub fn set_magnitude_and_angles(&mut self, magnitude: f64, theta: f64, phi: f64) {
 			self.magnitude = magnitude.abs();
-			self.angle = angle;
+			self.theta = theta;
+			self.phi = phi;
 			self.update_sigfigs(magnitude);
-			self.update_sigfigs(angle);
+			self.update_sigfigs(theta);
+			self.update_sigfigs(phi);
 			self.calc_unit_vector();
 		}
 	
 		/// Set thes unit vector of the Position Vector and recalculates the magnitude and angle
-		pub fn set_unit_vector(&mut self, i: f64, j: f64) {
+		pub fn set_unit_vector(&mut self, i: f64, j: f64, k: f64) {
 			self.unit_vector.i = round_n_decimal_places(i, NUM_DECIMALS);
 			self.unit_vector.j = round_n_decimal_places(j, NUM_DECIMALS);
+			self.unit_vector.k = round_n_decimal_places(k, NUM_DECIMALS);
 			self.update_sigfigs(i);
 			self.update_sigfigs(j);
-			self.calc_magnitude_and_angle();
+			self.update_sigfigs(k);
+			self.calc_magnitude_and_angles();
 		}
 
 		/// Calculates the unit vector based on the magnitude and angle
 		fn calc_unit_vector(&mut self) {
-			let radians = self.angle.to_radians();
+			let theta_radians = self.theta.to_radians();
+			let phi_radians = self.phi.to_radians();
+
+			let h = self.magnitude * phi_radians.cos(); // The vector projected on the (x, y) plane
+
+			println!("h {}", h);
 
 			// truncate to 2 decimal places (eventually implement sig-digs)
-			let i_trunc = round_n_decimal_places(self.magnitude * radians.cos(), NUM_DECIMALS);
-			let j_trunc = round_n_decimal_places(self.magnitude * radians.sin(), NUM_DECIMALS);
+			let i_trunc = round_n_decimal_places(h * theta_radians.cos(), NUM_DECIMALS);
+			let j_trunc = round_n_decimal_places(h * theta_radians.sin(), NUM_DECIMALS);
+			let k_trunc = round_n_decimal_places(self.magnitude * phi_radians.sin(), NUM_DECIMALS);
 
 			self.unit_vector.i = i_trunc;
 			self.unit_vector.j = j_trunc;
+			self.unit_vector.k = k_trunc;
 		}
 	
 		/// Calculates the magnitude and angle based on the unit vector
-		fn calc_magnitude_and_angle(&mut self) {
+		fn calc_magnitude_and_angles(&mut self) {
 
 			// The magnitude is the hypotenuse of the i and j vectors
-			let magnitude = self.unit_vector.i.hypot(self.unit_vector.j);
-			let mag_trunc = round_n_decimal_places(magnitude, NUM_DECIMALS);
+			let h = self.unit_vector.i.hypot(self.unit_vector.j); // The vector projected on the (x, z) plane
 
-			self.magnitude = mag_trunc;
+			let magnitude = h.hypot(self.unit_vector.k);
 
-			let radians = (self.unit_vector.j / self.unit_vector.i).atan();
-			let mut angle = radians.to_degrees();
+			let mut theta = 0.0;
+			
+			theta = (self.unit_vector.j / self.unit_vector.i).atan()
+															 .to_degrees();
+
+			let mut phi = (self.unit_vector.k / magnitude).asin()
+														  .to_degrees();
 
 			if self.unit_vector.i < 0.0 {
-				angle += 180.0;
+				theta += 180.0;
 			}
 
-			self.angle = round_n_decimal_places(angle, NUM_DECIMALS);
+			println!("phi: {}", phi);
+			println!("theta: {}", theta);
+			
+			self.magnitude = round_n_decimal_places(magnitude, NUM_DECIMALS);
+			self.theta = round_n_decimal_places(theta, NUM_DECIMALS);
+			self.phi = round_n_decimal_places(phi, NUM_DECIMALS);
 		}
 	}
 
@@ -506,11 +537,11 @@ pub mod vector {
 		///	let mut vector2 = PositionVector::new();
 		/// 
 		/// vector1.set_magnitude(10.0);
-		/// vector1.set_angle(90.0);
+		/// vector1.set_angles(90.0, 0.0);
 		/// 
 		/// // Setting the angle to 0.0 in unnecessary since that is the default angle
 		/// vector2.set_magnitude(10.0);
-		/// vector2.set_angle(0.0);
+		/// vector2.set_angles(0.0, 0.0);
 		///
 		/// let mut point = PointOfApplication::new();
 		///
@@ -519,7 +550,7 @@ pub mod vector {
 		///
 		///	let mut resultant_vector = PositionVector::new();
 		///
-		/// resultant_vector.set_unit_vector(10.0, 10.0);
+		/// resultant_vector.set_unit_vector(10.0, 10.0, 0.0);
 		///
 		/// assert_eq!(
 		///		*point.vector_addition().unwrap(), 
@@ -546,11 +577,11 @@ pub mod vector {
 		///	let mut vector2 = PositionVector::new();
 		/// 
 		/// vector1.set_magnitude(10.0);
-		/// vector1.set_angle(90.0);
+		/// vector1.set_angles(90.0, 0.0);
 		/// 
 		/// // Setting the angle to 0.0 in unnecessary since that is the default angle
 		/// vector2.set_magnitude(10.0);
-		/// vector2.set_angle(0.0);
+		/// vector2.set_angles(0.0, 0.0);
 		///
 		/// let mut point = PointOfApplication::new();
 		///
@@ -559,7 +590,7 @@ pub mod vector {
 		///
 		///	let mut resultant_vector = PositionVector::new();
 		///
-		/// resultant_vector.set_unit_vector(-10.0, 10.0);
+		/// resultant_vector.set_unit_vector(-10.0, 10.0, 0.0);
 		///
 		/// assert_eq!(
 		///		*point.vector_subtraction().unwrap(), 
@@ -592,10 +623,10 @@ pub mod vector {
 		///	let mut vector2 = PositionVector::new();
 		/// 
 		/// vector1.set_magnitude(10.0);
-		/// vector1.set_angle(90.0);
+		/// vector1.set_angles(90.0, 0.0);
 		/// 
 		/// vector2.set_magnitude(10.0);
-		/// vector2.set_angle(45.0);
+		/// vector2.set_angles(45.0, 0.0);
 		///
 		/// let mut point = PointOfApplication::new();
 		///
@@ -645,8 +676,9 @@ pub mod vector {
 				vector_point, 
 				PositionVector{
 					magnitude: 0.0,
-					angle: 0.0, 
-					unit_vector: UnitVector{i: 0.0, j: 0.0},
+					theta: 0.0, 
+					phi: 0.0, 
+					unit_vector: UnitVector{i: 0.0, j: 0.0, k: 0.0},
 					sigfigs: 0,
 				});
 		}
@@ -661,8 +693,9 @@ pub mod vector {
 				vector_point, 
 				PositionVector{
 					magnitude: 20.0,
-					angle: 0.0, 
-					unit_vector: UnitVector{i: 20.0, j: 0.0},
+					theta: 0.0, 
+					phi: 0.0, 
+					unit_vector: UnitVector{i: 20.0, j: 0.0, k: 0.0},
 					sigfigs: 1,
 				});
 		}
@@ -672,14 +705,15 @@ pub mod vector {
 			let mut vector_point = PositionVector::new();
 
 			vector_point.set_magnitude(-100.0);
-			vector_point.set_angle(-90.0);
+			vector_point.set_angles(-90.0, 0.0);
 
 			assert_eq!(
 				vector_point, 
 				PositionVector{
 					magnitude: 100.0,
-					angle: -90.0, 
-					unit_vector: UnitVector{i: 0.0, j: -100.0},
+					theta: -90.0, 
+					phi: 0.0, 
+					unit_vector: UnitVector{i: 0.0, j: -100.0, k: 0.0},
 					sigfigs: 1,
 				});
 		}
@@ -688,14 +722,15 @@ pub mod vector {
 		fn set_vector_point_angle() {
 			let mut vector_point = PositionVector::new();
 
-			vector_point.set_angle(15.0);
+			vector_point.set_angles(15.0, 0.0);
 
 			assert_eq!(
 				vector_point, 
 				PositionVector{
 					magnitude: 0.0,
-					angle: 15.0, 
-					unit_vector: UnitVector{i: 0.0, j: 0.0},
+					theta: 15.0, 
+					phi: 0.0, 
+					unit_vector: UnitVector{i: 0.0, j: 0.0, k: 0.0},
 					sigfigs: 2,
 				});
 		}
@@ -704,14 +739,15 @@ pub mod vector {
 		fn set_vector_point_magnitude_and_angle() {
 			let mut vector_point = PositionVector::new();
 
-			vector_point.set_magnitude_and_angle(30.0, -15.0);
+			vector_point.set_magnitude_and_angles(30.0, -15.0, 0.0);
 
 			assert_eq!(
 				vector_point, 
 				PositionVector{
 					magnitude: 30.0,
-					angle: -15.0, 
-					unit_vector: UnitVector{i: 28.98, j: -7.76},
+					theta: -15.0, 
+					phi: 0.0, 
+					unit_vector: UnitVector{i: 28.98, j: -7.76, k: 0.0},
 					sigfigs: 1,
 				});
 		}
@@ -720,40 +756,28 @@ pub mod vector {
 		fn set_vector_point_unit_vector() {
 			let mut vector_point = PositionVector::new();
 
-			vector_point.set_unit_vector(-18.0, 24.0);
+			vector_point.set_unit_vector(-18.0, 24.0, 0.0);
 
 			assert_eq!(
 				vector_point, 
 				PositionVector{
 					magnitude: 30.0,
-					angle: 126.87, 
-					unit_vector: UnitVector{i: -18.0, j: 24.0},
+					theta: 126.87,
+					phi: 0.0,  
+					unit_vector: UnitVector{i: -18.0, j: 24.0, k: 0.0},
 					sigfigs: 2,
 				});
 		}
 
 		#[test]
 		fn add_3_vectors() {
-			let vector1 = PositionVector {
-				magnitude: 10.5,
-				angle: 53.01, 
-				unit_vector: UnitVector{i: 6.32, j: 8.39},
-				sigfigs: 3,
-			};
-
-			let vector2 = PositionVector {
-				magnitude: 16.1,
-				angle: -33.0, 
-				unit_vector: UnitVector{i: 13.5, j: -8.77},
-				sigfigs: 2,
-			};
-
-			let vector3 = PositionVector {
-				magnitude: 4.0,
-				angle: 90.0, 
-				unit_vector: UnitVector{i: 0.0, j: 4.0},
-				sigfigs: 1,
-			};
+			let mut vector1 = PositionVector::new();
+			let mut vector2 = PositionVector::new();
+			let mut vector3 = PositionVector::new();
+			
+			vector1.set_magnitude_and_angles(10.5, 53.01, 0.0);
+			vector2.set_magnitude_and_angles(16.1, -33.0, 0.0);
+			vector3.set_magnitude_and_angles(4.0, 90.0, 0.0);
 
 			let mut point = PointOfApplication::new();
 
@@ -766,25 +790,26 @@ pub mod vector {
 				*point.vector_addition().unwrap(), 
 				PositionVector{
 					magnitude: 20.15,
-					angle: 10.35, 
-					unit_vector: UnitVector{i: 19.82, j: 3.62},
+					theta: 10.35, 
+					phi: 0.0, 
+					unit_vector: UnitVector{i: 19.82, j: 3.62, k: 0.0},
 					sigfigs: 3,
 				});
 		}
 
 		#[test]
 		fn add_2_vectors() {
-			let vector1 = PositionVector {
-				magnitude: 10.5,
-				angle: 53.01, 
-				unit_vector: UnitVector{i: 6.32, j: 8.39},
-				sigfigs: 3,
-			};
+			let mut vector1 = PositionVector::new();
+			let mut vector2 = PositionVector::new();
+			
+			vector1.set_magnitude_and_angles(10.5, 53.01, 0.0);
+			vector2.set_magnitude_and_angles(16.1, -33.0, 0.0);
 
 			let vector2 = PositionVector {
 				magnitude: 16.1,
-				angle: -33.0, 
-				unit_vector: UnitVector{i: 13.5, j: -8.77},
+				theta: -33.0, 
+				phi: 0.0, 
+				unit_vector: UnitVector{i: 13.5 , j: -8.77, k: 0.0},
 				sigfigs: 2,
 			};
 
@@ -794,32 +819,30 @@ pub mod vector {
 				resulant, 
 				PositionVector{
 					magnitude: 19.82,
-					angle: -1.1, 
-					unit_vector: UnitVector{i: 19.82, j: -0.38},
+					theta: -1.1, 
+					phi: 0.0, 
+					unit_vector: UnitVector{i: 19.82, j: -0.38, k: 0.0},
 					sigfigs: 4,
 				});
 		}
 
 		#[test]
 		fn add_1_vectors() {
-			let vector1 = PositionVector {
-				magnitude: 10.5,
-				angle: 53.01, 
-				unit_vector: UnitVector{i: 6.32, j: 8.39},
-				sigfigs: 3,
-			};
+			let mut vector1 = PositionVector::new();
+			
+			vector1.set_magnitude_and_angles(10.5, 53.01, 0.0);
 
 			let mut point = PointOfApplication::new();
 
 			point.append_vector(vector1);
 
-
 			assert_eq!(
 				*point.vector_addition().unwrap(), 
 				PositionVector{
 					magnitude: 10.5,
-					angle: 53.01, 
-					unit_vector: UnitVector{i: 6.32, j: 8.39},
+					theta: 53.01, 
+					phi: 0.0, 
+					unit_vector: UnitVector{i: 6.32, j: 8.39, k: 0.0},
 					sigfigs: 3,
 				});
 		}
@@ -845,12 +868,9 @@ pub mod vector {
 
 		#[test]
 		fn subtracting_1_vectors() {
-			let vector1 = PositionVector {
-				magnitude: 10.5,
-				angle: 53.01, 
-				unit_vector: UnitVector{i: 6.32, j: 8.39},
-				sigfigs: 3,
-			};
+			let mut vector1 = PositionVector::new();
+			
+			vector1.set_magnitude_and_angles(10.5, 53.01, 0.0);
 
 			let mut point = PointOfApplication::new();
 
@@ -860,34 +880,22 @@ pub mod vector {
 				*point.vector_subtraction().unwrap(), 
 				PositionVector{
 					magnitude: 10.5,
-					angle: 53.01, 
-					unit_vector: UnitVector{i: 6.32, j: 8.39},
+					theta: 53.01, 
+					phi: 0.0, 
+					unit_vector: UnitVector{i: 6.32, j: 8.39, k: 0.0},
 					sigfigs: 3,
 				});
 		}
 
 		#[test]
 		fn subtracting_3_vectors() {
-			let vector1 = PositionVector {
-				magnitude: 10.5,
-				angle: 53.01, 
-				unit_vector: UnitVector{i: 6.32, j: 8.39},
-				sigfigs: 3,
-			};
-
-			let vector2 = PositionVector {
-				magnitude: 16.1,
-				angle: -33.0, 
-				unit_vector: UnitVector{i: 13.5, j: -8.77},
-				sigfigs: 2,
-			};
-
-			let vector3 = PositionVector {
-				magnitude: 4.0,
-				angle: 90.0, 
-				unit_vector: UnitVector{i: 0.0, j: 4.0},
-				sigfigs: 1,
-			};
+			let mut vector1 = PositionVector::new();
+			let mut vector2 = PositionVector::new();
+			let mut vector3 = PositionVector::new();
+			
+			vector1.set_magnitude_and_angles(10.5, 53.01, 0.0);
+			vector2.set_magnitude_and_angles(16.1, -33.0, 0.0);
+			vector3.set_magnitude_and_angles(4.0, 90.0, 0.0);
 
 			let mut point = PointOfApplication::new();
 
@@ -899,20 +907,18 @@ pub mod vector {
 				*point.vector_subtraction().unwrap(), 
 				PositionVector{
 					magnitude: 14.99,
-					angle: 118.62, 
-					unit_vector: UnitVector{i: -7.18, j: 13.16},
+					theta: 118.62, 
+					phi: 0.0, 
+					unit_vector: UnitVector{i: -7.18, j: 13.16, k: 0.0},
 					sigfigs: 3,
 				});
 		}
 
 		#[test]
 		fn one_scalar_product_returns_none() {
-			let vector1 = PositionVector {
-				magnitude: 5.0,
-				angle: 53.0, 
-				unit_vector: UnitVector{i: 2.41, j: 3.19},
-				sigfigs: 1,
-			};
+			let mut vector1 = PositionVector::new();
+			
+			vector1.set_magnitude_and_angles(5.0, 53.0, 0.0);
 
 			let mut point = PointOfApplication::new();
 
@@ -926,20 +932,11 @@ pub mod vector {
 
 		#[test]
 		fn two_scalar_product() {
-			let vector1 = PositionVector {
-				magnitude: 5.0,
-				angle: 53.0, 
-				unit_vector: UnitVector{i: 2.41, j: 3.19},
-				sigfigs: 1,
-			};
-
-			let vector2 = PositionVector {
-				magnitude: 4.0,
-				angle: 130.0, 
-				unit_vector: UnitVector{i: -3.21, j: 3.83},
-				sigfigs: 1,
-			};
-
+			let mut vector1 = PositionVector::new();
+			let mut vector2 = PositionVector::new();
+			
+			vector1.set_magnitude_and_angles(5.0, 53.0, 0.0);
+			vector2.set_magnitude_and_angles(4.0, 130.0, 0.0);
 
 			let mut point = PointOfApplication::new();
 
@@ -954,27 +951,13 @@ pub mod vector {
 
 		#[test]
 		fn three_scalar_product_returns_none() {
-			let vector1 = PositionVector {
-				magnitude: 5.0,
-				angle: 53.0, 
-				unit_vector: UnitVector{i: 2.41, j: 3.19},
-				sigfigs: 1,
-			};
-
-			let vector2 = PositionVector {
-				magnitude: 4.0,
-				angle: 130.0, 
-				unit_vector: UnitVector{i: -3.21, j: 3.83},
-				sigfigs: 1,
-			};
-
-			let vector3 = PositionVector {
-				magnitude: 4.0,
-				angle: 90.0, 
-				unit_vector: UnitVector{i: 0.0, j: 4.0},
-				sigfigs: 1,
-			};
-
+			let mut vector1 = PositionVector::new();
+			let mut vector2 = PositionVector::new();
+			let mut vector3 = PositionVector::new();
+			
+			vector1.set_magnitude_and_angles(5.0, 53.0, 0.0);
+			vector2.set_magnitude_and_angles(4.0, 130.0, 0.0);
+			vector3.set_magnitude_and_angles(4.0, 9.0, 0.0);
 
 			let mut point = PointOfApplication::new();
 

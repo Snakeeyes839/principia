@@ -285,6 +285,7 @@ pub mod sigfig {
 /// The Physical Vectors Module deals with Position Vectors and the Arithmetic that goes with them
 pub mod vector {
 	use super::sigfig;
+	use std::fmt;
 	use std::ops::Add;
 	use std::ops::Sub;
 
@@ -301,6 +302,12 @@ pub mod vector {
 		i: f64,
 		j: f64,
 		// k: f64,
+	}
+		
+	impl fmt::Display for UnitVector {
+		fn fmt (&self, f: &mut fmt::Formatter) -> fmt::Result {
+			write!(f, "({}i, {}j)", self.i, self.j)
+		}
 	}
 
 	/// A Vector with Magnitude, Angle, and a Unit Vector (i, j, k) components
@@ -341,6 +348,12 @@ pub mod vector {
 			vector.set_unit_vector(i, j);
 
 			vector
+		}
+	}
+
+	impl fmt::Display for PositionVector {
+		fn fmt (&self, f: &mut fmt::Formatter) -> fmt::Result {
+			write!(f, "Magnitude: {}\nAngle: {}\nUnit Vector {}", self.magnitude, self.angle, self.unit_vector)
 		}
 	}
 	
@@ -402,6 +415,15 @@ pub mod vector {
 		/// Set the angle of the Position Vector and recalculates the Unit Vector
 		pub fn set_angle(&mut self, angle: f64) {
 			self.angle = angle;
+			self.update_sigfigs(angle);
+			self.calc_unit_vector();
+		}
+
+		/// Set the magnitude and angel of the Position Vector and recalculates the Unit Vector
+		pub fn set_magnitude_and_angle(&mut self, magnitude: f64, angle: f64) {
+			self.magnitude = magnitude.abs();
+			self.angle = angle;
+			self.update_sigfigs(magnitude);
 			self.update_sigfigs(angle);
 			self.calc_unit_vector();
 		}

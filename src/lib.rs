@@ -704,8 +704,7 @@ pub mod vector {
 		fn set_vector_point_magnitude_and_angle() {
 			let mut vector_point = PositionVector::new();
 
-			vector_point.set_magnitude(30.0);
-			vector_point.set_angle(-15.0);
+			vector_point.set_magnitude_and_angle(30.0, -15.0);
 
 			assert_eq!(
 				vector_point, 

@@ -290,6 +290,13 @@ pub mod vector {
 	use std::ops::Sub;
 
 	const NUM_DECIMALS: i32 = 2;
+	
+	#[derive(PartialEq, Debug, Clone, Copy)]
+	enum ValueCalculated {
+		NoCalc,
+		MagAngle,
+		UnitVec,
+	}
 
 	fn round_n_decimal_places(a: f64, decimal_places: i32) -> f64 {
 		let precision = 10.0_f64.powi(decimal_places);
@@ -318,6 +325,7 @@ pub mod vector {
 		phi: f64,	// Angle from (z)k to the Vector projected on the (x, y) plane
 		unit_vector: UnitVector,
 		sigfigs: u32,
+		val_calc: ValueCalculated,
 	}
 
 	impl Add for PositionVector {
@@ -356,7 +364,36 @@ pub mod vector {
 
 	impl fmt::Display for PositionVector {
 		fn fmt (&self, f: &mut fmt::Formatter) -> fmt::Result {
-			write!(f, "Magnitude: {}\nTheta: {}\nPhi: {}\nUnit Vector {}", self.magnitude, self.theta, self.phi, self.unit_vector)
+
+			let mag: f64;
+			let theta: f64;
+			let phi: f64;
+			let unit_vector: UnitVector;
+
+			match self.val_calc {
+				ValueCalculated::MagAngle => { mag = sigfig::reduce(&self.magnitude, &self.sigfigs);
+											   theta = sigfig::reduce(&self.theta, &self.sigfigs); 
+											   phi = sigfig::reduce(&self.phi, &self.sigfigs); 
+											   unit_vector = self.unit_vector;
+											 },
+				ValueCalculated::UnitVec =>  { mag = self.magnitude;
+											   theta = self.theta; 
+											   phi = self.phi; 
+											   unit_vector = UnitVector {
+																i: sigfig::reduce(&self.unit_vector.i, &self.sigfigs),
+																j: sigfig::reduce(&self.unit_vector.j, &self.sigfigs),
+																k: sigfig::reduce(&self.unit_vector.k, &self.sigfigs),
+															 };
+											 },
+				ValueCalculated::NoCalc => {mag = self.magnitude;
+											theta = self.theta; 
+											phi = self.phi; 
+											unit_vector = self.unit_vector;
+
+				}
+			}
+
+			write!(f, "Magnitude: {}\nTheta: {}\nPhi: {}\nUnit Vector {}", mag, theta, phi, unit_vector)
 		}
 	}
 	
@@ -368,6 +405,7 @@ pub mod vector {
 				phi: 0.0,
 				unit_vector: UnitVector {i: 0.0, j: 0.0, k: 0.0},
 				sigfigs: 0,
+				val_calc: ValueCalculated::NoCalc,
 			}
 		}
 
@@ -459,8 +497,6 @@ pub mod vector {
 
 			let h = self.magnitude * phi_radians.cos(); // The vector projected on the (x, y) plane
 
-			println!("h {}", h);
-
 			// truncate to 2 decimal places (eventually implement sig-digs)
 			let i_trunc = round_n_decimal_places(h * theta_radians.cos(), NUM_DECIMALS);
 			let j_trunc = round_n_decimal_places(h * theta_radians.sin(), NUM_DECIMALS);
@@ -469,34 +505,33 @@ pub mod vector {
 			self.unit_vector.i = i_trunc;
 			self.unit_vector.j = j_trunc;
 			self.unit_vector.k = k_trunc;
+			self.val_calc = ValueCalculated::UnitVec;
 		}
 	
 		/// Calculates the magnitude and angle based on the unit vector
 		fn calc_magnitude_and_angles(&mut self) {
-
+			//todo!("UPDATE TESTS TO INCLUDE A TEST FOR ALL 8 QUADRANTS OF THE 3D grid");
 			// The magnitude is the hypotenuse of the i and j vectors
 			let h = self.unit_vector.i.hypot(self.unit_vector.j); // The vector projected on the (x, z) plane
 
 			let magnitude = h.hypot(self.unit_vector.k);
 
-			let mut theta = 0.0;
+			let mut theta;
 			
 			theta = (self.unit_vector.j / self.unit_vector.i).atan()
 															 .to_degrees();
 
-			let mut phi = (self.unit_vector.k / magnitude).asin()
+			let phi = (self.unit_vector.k / magnitude).asin()
 														  .to_degrees();
 
 			if self.unit_vector.i < 0.0 {
 				theta += 180.0;
 			}
-
-			println!("phi: {}", phi);
-			println!("theta: {}", theta);
 			
 			self.magnitude = round_n_decimal_places(magnitude, NUM_DECIMALS);
 			self.theta = round_n_decimal_places(theta, NUM_DECIMALS);
 			self.phi = round_n_decimal_places(phi, NUM_DECIMALS);
+			self.val_calc = ValueCalculated::MagAngle;
 		}
 	}
 
@@ -669,6 +704,17 @@ pub mod vector {
 		use super::*;
 
 		#[test]
+		fn format_test() {
+			let mut vector_point = PositionVector::new();
+
+			vector_point.set_magnitude_and_angles(30.0, -15.0, 0.0);
+
+			assert_eq!(
+				format!("{vector_point}"), 
+				"Magnitude: 30\nTheta: -15\nPhi: 0\nUnit Vector (30i, -8j, 0k)");
+		}
+
+		#[test]
 		fn new_vector_point() {
 			let vector_point = PositionVector::new();
 
@@ -680,6 +726,7 @@ pub mod vector {
 					phi: 0.0, 
 					unit_vector: UnitVector{i: 0.0, j: 0.0, k: 0.0},
 					sigfigs: 0,
+					val_calc: ValueCalculated::NoCalc,
 				});
 		}
 		
@@ -697,6 +744,7 @@ pub mod vector {
 					phi: 0.0, 
 					unit_vector: UnitVector{i: 20.0, j: 0.0, k: 0.0},
 					sigfigs: 1,
+					val_calc: ValueCalculated::UnitVec,
 				});
 		}
 
@@ -715,6 +763,7 @@ pub mod vector {
 					phi: 0.0, 
 					unit_vector: UnitVector{i: 0.0, j: -100.0, k: 0.0},
 					sigfigs: 1,
+					val_calc: ValueCalculated::UnitVec,
 				});
 		}
 
@@ -732,6 +781,7 @@ pub mod vector {
 					phi: 0.0, 
 					unit_vector: UnitVector{i: 0.0, j: 0.0, k: 0.0},
 					sigfigs: 2,
+					val_calc: ValueCalculated::UnitVec,
 				});
 		}
 
@@ -749,6 +799,7 @@ pub mod vector {
 					phi: 0.0, 
 					unit_vector: UnitVector{i: 28.98, j: -7.76, k: 0.0},
 					sigfigs: 1,
+					val_calc: ValueCalculated::UnitVec,
 				});
 		}
 
@@ -766,6 +817,7 @@ pub mod vector {
 					phi: 0.0,  
 					unit_vector: UnitVector{i: -18.0, j: 24.0, k: 0.0},
 					sigfigs: 2,
+					val_calc: ValueCalculated::MagAngle,
 				});
 		}
 
@@ -794,6 +846,7 @@ pub mod vector {
 					phi: 0.0, 
 					unit_vector: UnitVector{i: 19.82, j: 3.62, k: 0.0},
 					sigfigs: 3,
+					val_calc: ValueCalculated::MagAngle,
 				});
 		}
 
@@ -805,14 +858,6 @@ pub mod vector {
 			vector1.set_magnitude_and_angles(10.5, 53.01, 0.0);
 			vector2.set_magnitude_and_angles(16.1, -33.0, 0.0);
 
-			let vector2 = PositionVector {
-				magnitude: 16.1,
-				theta: -33.0, 
-				phi: 0.0, 
-				unit_vector: UnitVector{i: 13.5 , j: -8.77, k: 0.0},
-				sigfigs: 2,
-			};
-
 			let resulant = vector1 + vector2;
 
 			assert_eq!(
@@ -823,6 +868,7 @@ pub mod vector {
 					phi: 0.0, 
 					unit_vector: UnitVector{i: 19.82, j: -0.38, k: 0.0},
 					sigfigs: 4,
+					val_calc: ValueCalculated::MagAngle,
 				});
 		}
 
@@ -844,6 +890,7 @@ pub mod vector {
 					phi: 0.0, 
 					unit_vector: UnitVector{i: 6.32, j: 8.39, k: 0.0},
 					sigfigs: 3,
+					val_calc: ValueCalculated::MagAngle,
 				});
 		}
 
@@ -884,6 +931,7 @@ pub mod vector {
 					phi: 0.0, 
 					unit_vector: UnitVector{i: 6.32, j: 8.39, k: 0.0},
 					sigfigs: 3,
+					val_calc: ValueCalculated::UnitVec,
 				});
 		}
 
@@ -911,6 +959,7 @@ pub mod vector {
 					phi: 0.0, 
 					unit_vector: UnitVector{i: -7.18, j: 13.16, k: 0.0},
 					sigfigs: 3,
+					val_calc: ValueCalculated::MagAngle,
 				});
 		}
 

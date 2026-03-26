@@ -786,6 +786,150 @@ pub mod vector {
 		}
 
 		#[test]
+		fn vector_in_quadrant1() {
+			let mut vector_point = PositionVector::new();
+
+			vector_point.set_unit_vector(16.35, 7.65, 9.99);
+
+			assert_eq!(
+				vector_point, 
+				PositionVector{
+					magnitude: 20.63,
+					theta: 25.07, 
+					phi: 28.96, 
+					unit_vector: UnitVector{i: 16.35, j: 7.65, k: 9.99},
+					sigfigs: 3,
+					val_calc: ValueCalculated::MagAngle,
+				});
+		}
+
+		#[test]
+		fn vector_in_quadrant2() {
+			let mut vector_point = PositionVector::new();
+
+			vector_point.set_unit_vector(-16.35, 7.65, 9.99);
+
+			assert_eq!(
+				vector_point, 
+				PositionVector{
+					magnitude: 20.63,
+					theta: 154.93, 
+					phi: 28.96, 
+					unit_vector: UnitVector{i: -16.35, j: 7.65, k: 9.99},
+					sigfigs: 3,
+					val_calc: ValueCalculated::MagAngle,
+				});
+		}
+
+		#[test]
+		fn vector_in_quadrant3() {
+			let mut vector_point = PositionVector::new();
+
+			vector_point.set_unit_vector(16.35, -7.65, 9.99);
+
+			assert_eq!(
+				vector_point, 
+				PositionVector{
+					magnitude: 20.63,
+					theta: -25.07, 
+					phi: 28.96, 
+					unit_vector: UnitVector{i: 16.35, j: -7.65, k: 9.99},
+					sigfigs: 3,
+					val_calc: ValueCalculated::MagAngle,
+				});
+		}
+
+		#[test]
+		fn vector_in_quadrant4() {
+			let mut vector_point = PositionVector::new();
+
+			vector_point.set_unit_vector(-16.35, -7.65, 9.99);
+
+			assert_eq!(
+				vector_point, 
+				PositionVector{
+					magnitude: 20.63,
+					theta: 205.07, 
+					phi: 28.96, 
+					unit_vector: UnitVector{i: -16.35, j: -7.65, k: 9.99},
+					sigfigs: 3,
+					val_calc: ValueCalculated::MagAngle,
+				});
+		}
+
+		#[test]
+		fn vector_in_quadrant5() {
+			let mut vector_point = PositionVector::new();
+
+			vector_point.set_unit_vector(16.35, 7.65, -9.99);
+
+			assert_eq!(
+				vector_point, 
+				PositionVector{
+					magnitude: 20.63,
+					theta: 25.07, 
+					phi: -28.96, 
+					unit_vector: UnitVector{i: 16.35, j: 7.65, k: -9.99},
+					sigfigs: 3,
+					val_calc: ValueCalculated::MagAngle,
+				});
+		}
+
+		#[test]
+		fn vector_in_quadrant6() {
+			let mut vector_point = PositionVector::new();
+
+			vector_point.set_unit_vector(-16.35, 7.65, -9.99);
+
+			assert_eq!(
+				vector_point, 
+				PositionVector{
+					magnitude: 20.63,
+					theta: 154.93, 
+					phi: -28.96, 
+					unit_vector: UnitVector{i: -16.35, j: 7.65, k: -9.99},
+					sigfigs: 3,
+					val_calc: ValueCalculated::MagAngle,
+				});
+		}
+
+		#[test]
+		fn vector_in_quadrant7() {
+			let mut vector_point = PositionVector::new();
+
+			vector_point.set_unit_vector(16.35, -7.65, -9.99);
+
+			assert_eq!(
+				vector_point, 
+				PositionVector{
+					magnitude: 20.63,
+					theta: -25.07, 
+					phi: -28.96, 
+					unit_vector: UnitVector{i: 16.35, j: -7.65, k: -9.99},
+					sigfigs: 3,
+					val_calc: ValueCalculated::MagAngle,
+				});
+		}
+
+		#[test]
+		fn vector_in_quadrant8() {
+			let mut vector_point = PositionVector::new();
+
+			vector_point.set_unit_vector(-16.35, -7.65, -9.99);
+
+			assert_eq!(
+				vector_point, 
+				PositionVector{
+					magnitude: 20.63,
+					theta: 205.07, 
+					phi: -28.96, 
+					unit_vector: UnitVector{i: -16.35, j: -7.65, k: -9.99},
+					sigfigs: 3,
+					val_calc: ValueCalculated::MagAngle,
+				});
+		}
+
+		#[test]
 		fn set_vector_point_magnitude_and_angle() {
 			let mut vector_point = PositionVector::new();
 

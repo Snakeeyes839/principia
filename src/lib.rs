@@ -510,19 +510,27 @@ pub mod vector {
 	
 		/// Calculates the magnitude and angle based on the unit vector
 		fn calc_magnitude_and_angles(&mut self) {
-			//todo!("UPDATE TESTS TO INCLUDE A TEST FOR ALL 8 QUADRANTS OF THE 3D grid");
 			// The magnitude is the hypotenuse of the i and j vectors
 			let h = self.unit_vector.i.hypot(self.unit_vector.j); // The vector projected on the (x, z) plane
 
 			let magnitude = h.hypot(self.unit_vector.k);
 
 			let mut theta;
-			
+			 
 			theta = (self.unit_vector.j / self.unit_vector.i).atan()
 															 .to_degrees();
 
-			let phi = (self.unit_vector.k / magnitude).asin()
+			let mut phi = (self.unit_vector.k / magnitude).asin()
 														  .to_degrees();
+
+			// In the scenario where the vector components have values of 0 the trig functions may return a NaN result
+			if theta.is_nan() {
+				theta = 0.0;
+			}
+
+			if phi.is_nan() {
+				phi = 0.0;
+			}
 
 			if self.unit_vector.i < 0.0 {
 				theta += 180.0;
@@ -925,6 +933,114 @@ pub mod vector {
 					phi: -28.96, 
 					unit_vector: UnitVector{i: -16.35, j: -7.65, k: -9.99},
 					sigfigs: 3,
+					val_calc: ValueCalculated::MagAngle,
+				});
+		}
+
+		#[test]
+		fn vector_in_pos_x() {
+			let mut vector_point = PositionVector::new();
+
+			vector_point.set_unit_vector(5.0, 0.0, 0.0);
+
+			assert_eq!(
+				vector_point, 
+				PositionVector{
+					magnitude: 5.0,
+					theta: 0.0, 
+					phi: 0.0, 
+					unit_vector: UnitVector{i: 5.0, j: 0.0, k: 0.0},
+					sigfigs: 1,
+					val_calc: ValueCalculated::MagAngle,
+				});
+		}
+
+		#[test]
+		fn vector_in_neg_x() {
+			let mut vector_point = PositionVector::new();
+
+			vector_point.set_unit_vector(-5.0, 0.0, 0.0);
+
+			assert_eq!(
+				vector_point, 
+				PositionVector{
+					magnitude: 5.0,
+					theta: 180.0, 
+					phi: 0.0, 
+					unit_vector: UnitVector{i: -5.0, j: 0.0, k: 0.0},
+					sigfigs: 1,
+					val_calc: ValueCalculated::MagAngle,
+				});
+		}
+
+		#[test]
+		fn vector_in_pos_y() {
+			let mut vector_point = PositionVector::new();
+
+			vector_point.set_unit_vector(0.0, 5.0, 0.0);
+
+			assert_eq!(
+				vector_point, 
+				PositionVector{
+					magnitude: 5.0,
+					theta: 90.0, 
+					phi: 0.0, 
+					unit_vector: UnitVector{i: 0.0, j: 5.0, k: 0.0},
+					sigfigs: 1,
+					val_calc: ValueCalculated::MagAngle,
+				});
+		}
+
+		#[test]
+		fn vector_in_neg_y() {
+			let mut vector_point = PositionVector::new();
+
+			vector_point.set_unit_vector(0.0, -5.0, 0.0);
+
+			assert_eq!(
+				vector_point, 
+				PositionVector{
+					magnitude: 5.0,
+					theta: -90.0, 
+					phi: 0.0, 
+					unit_vector: UnitVector{i: 0.0, j: -5.0, k: 0.0},
+					sigfigs: 1,
+					val_calc: ValueCalculated::MagAngle,
+				});
+		}
+
+		#[test]
+		fn vector_in_pos_z() {
+			let mut vector_point = PositionVector::new();
+
+			vector_point.set_unit_vector(0.0, 0.0, 5.0);
+
+			assert_eq!(
+				vector_point, 
+				PositionVector{
+					magnitude: 5.0,
+					theta: 0.0, 
+					phi: 90.0, 
+					unit_vector: UnitVector{i: 0.0, j: 0.0, k: 5.0},
+					sigfigs: 1,
+					val_calc: ValueCalculated::MagAngle,
+				});
+		}
+
+		#[test]
+		fn vector_in_neg_z() {
+			let mut vector_point = PositionVector::new();
+
+			vector_point.set_unit_vector(0.0, 0.0, -5.0);
+
+			assert_eq!(
+				vector_point, 
+				PositionVector{
+					magnitude: 5.0,
+					theta: 0.0, 
+					phi: -90.0, 
+					unit_vector: UnitVector{i: 0.0, j: 0.0, k: -5.0},
+					sigfigs: 1,
 					val_calc: ValueCalculated::MagAngle,
 				});
 		}

@@ -1,7 +1,7 @@
 use std::process;
 use std::error::Error;
-//use principia::vector;
-use principia::sigfig;
+use principia::vector;
+//use principia::sigfig;
 
 fn main() {
     if let Err(e) = run() {
@@ -11,37 +11,14 @@ fn main() {
 }
 
 fn run() -> Result<(), Box<dyn Error>> {
-    let i = 10110.001;
-    let j = 1.1111110;
-    let k = 501.042;
-    let l = 10.;
+    let mut vector1 = vector::PositionVector::new();
+    let mut vector2 = vector::PositionVector::new();
 
+    vector1.set_magnitude_and_angles(15.0, -45.0, 0.0);
+	vector2.set_magnitude_and_angles(8.51, 45.0, 0.0);
 
-    //let mut vector1 = PositionVector::new();
-    //let mut vector2 = PositionVector::new();
-    //let mut vector3 = PositionVector::new();
-    
-    //vector1.set_magnitude(4.0);
-    //vector1.set_angle(53.0);
-    
-    //vector2.set_magnitude(5.0);
-    //vector2.set_angle(130.0);
-    
-    //println!("{vector1:#?}");
-    //println!("{vector2:#?}");
-
-    //vector3.set_magnitude(17.8);
-    //vector3.set_angle(-90.0);
-
-    //let mut point = PointOfApplication::new();
-
-    //point.append_vector(vector1);
-    //point.append_vector(vector2);
-    //point.append_vector(vector3);
-
-    //point.vector_addition();
-
-    //println!("{point:#?}");
+    println!("vector1: {vector1}");
+    println!("vector2: {vector2}");
 
     Ok (())
 }

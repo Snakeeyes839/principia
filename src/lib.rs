@@ -424,16 +424,30 @@ pub mod vector {
 		}
 
 		pub fn cross(&self, other: &PositionVector) -> PositionVector {
+			let sigfigs = if self.sigfigs < other.sigfigs {
+				self.sigfigs
+			} else {
+				other.sigfigs
+			};
+
 			// Not communicative, would need to select an order for Vectors
 			// Cx = AyBz - AzBy, Cy = AzBx - AxBz, Cz = AxBy - AyBx
-			//let i = (self.unit_vector.j * other.unit_vector.k) - (self.unit_vector.k * other.unit_vector.j)
-			//let j = (self.unit_vector.k * other.unit_vector.i) - (self.unit_vector.i * other.unit_vector.k)
-			//let k = (self.unit_vector.i * other.unit_vector.k) - (self.unit_vector.k * other.unit_vector.i)
+			let i = (self.unit_vector.j * other.unit_vector.k) - (self.unit_vector.k * other.unit_vector.j);
+			let j = (self.unit_vector.k * other.unit_vector.i) - (self.unit_vector.i * other.unit_vector.k);
+			let k = (self.unit_vector.i * other.unit_vector.j) - (self.unit_vector.j * other.unit_vector.i);
+
+			let i = sigfig::reduce(&i, &sigfigs);
+			let j = sigfig::reduce(&j, &sigfigs);
+			let k = sigfig::reduce(&k, &sigfigs);
 			
-			//let v = PositionVector::new();
-			//v.set_unit_vectors(i, j, k);
-			//v
-			unimplemented!();
+			let mut v = PositionVector::new();
+			v.set_unit_vector(i, j, k);
+
+			// Make sure the vectors sigfigs remain the same as least sigfigs in the vector used to calculate it
+			// set_unit_vector will set it based on the values in the parameters, but '10.0' for example will have
+			// 1 sigfig when it's possible that the vector should be considered to have 2 sigfigs.
+			v.sigfigs = sigfigs;
+			v
 		}
 
 		fn update_sigfigs(&mut self, value: f64) {
@@ -545,13 +559,13 @@ pub mod vector {
 
 	/// A point on which many vectors can be applied to.
 	///
-	/// Many vectors can be applied to a single point and arithmetic can be used on the applied vectors.0
+	/// Many vectors can be applied to a single point and arithmetic can be used on the applied vectors.
 	#[derive(Debug)]
 	pub struct PointOfApplication {
 		applied_vector: Vec<PositionVector>,
 		resultant_vector: PositionVector,
 		scalar_value: f64,
-		//product_vector: PositionVector,
+		product_vector: PositionVector,
 	}
 
 	impl PointOfApplication {
@@ -560,7 +574,7 @@ pub mod vector {
 				applied_vector: vec!(),
 				resultant_vector: PositionVector::new(),
 				scalar_value: 0.0,
-				//product_vector: PositionVector::new(),
+				product_vector: PositionVector::new(),
 			}
 		}
 
@@ -677,10 +691,10 @@ pub mod vector {
 		/// point.append_vector(vector2);
 		///
 		/// assert_eq!(
-		///		*point.scalar_product().unwrap(), 
+		///		*point.dot_product().unwrap(), 
 		///		70.0);
 		/// ```
-		pub fn scalar_product<'a>(&'a mut self) -> Option<&'a f64> {
+		pub fn dot_product<'a>(&'a mut self) -> Option<&'a f64> {
 			// Only applied to two vectors
 			if self.applied_vector.len() != 2 {
 				return None;
@@ -691,17 +705,43 @@ pub mod vector {
 			Some(&self.scalar_value)
 		}
 
-		/// Unimplemented
-		pub fn vector_product<'a>(&'a self) -> Option<&'a PositionVector> {
+		/// Vector (Cross) Product of two vectors applied on the Point
+		///
+		/// # Example
+		///	
+		/// ```
+		/// use principia::vector::*;
+		///
+		/// let mut vector1 = PositionVector::new();
+		///	let mut vector2 = PositionVector::new();
+		/// 
+		/// vector1.set_magnitude(15.0);
+		/// vector1.set_angles(-45.0, 0.0);
+		/// 
+		/// vector2.set_magnitude(8.51);
+		/// vector2.set_angles(45.0, 0.0);
+		///
+		/// let mut point = PointOfApplication::new();
+		///
+		/// point.append_vector(vector1);
+		/// point.append_vector(vector2);
+		///
+		/// let mut resultant_vector = PositionVector::new();
+		///	resultant_vector.set_unit_vector(0.0, 0.0, 130.0);
+
+		/// assert_eq!(
+		///		*point.vector_product().unwrap(), 
+		///		resultant_vector);
+		/// ```
+		pub fn vector_product<'a>(&'a mut self) -> Option<&'a PositionVector> {
 			// Only applied to two vectors
-			//if self.applied_vector.len() != 2 {
-			//	return None;
-			//}
+			if self.applied_vector.len() != 2 {
+				return None;
+			}
 
-			//self.product_vector = self.applied_vector[0].cross(&self.applied_vector[1]);
+			self.product_vector = self.applied_vector[0].cross(&self.applied_vector[1]);
 
-			//Some(&self.product_vector)
-			unimplemented!();
+			Some(&self.product_vector)
 		}
 	}
 
@@ -1224,7 +1264,7 @@ pub mod vector {
 		}
 
 		#[test]
-		fn one_scalar_product_returns_none() {
+		fn one_dot_product_returns_none() {
 			let mut vector1 = PositionVector::new();
 			
 			vector1.set_magnitude_and_angles(5.0, 53.0, 0.0);
@@ -1234,13 +1274,13 @@ pub mod vector {
 			point.append_vector(vector1);
 
 			assert_eq!(
-				point.scalar_product(), 
+				point.dot_product(), 
 				None
 			);
 		}
 
 		#[test]
-		fn two_scalar_product() {
+		fn two_dot_product() {
 			let mut vector1 = PositionVector::new();
 			let mut vector2 = PositionVector::new();
 			
@@ -1253,13 +1293,13 @@ pub mod vector {
 			point.append_vector(vector2);
 
 			assert_eq!(
-				*point.scalar_product().unwrap(), 
-				4.
+				*point.dot_product().unwrap(), 
+				4.0
 			);
 		}
 
 		#[test]
-		fn three_scalar_product_returns_none() {
+		fn three_dot_product_returns_none() {
 			let mut vector1 = PositionVector::new();
 			let mut vector2 = PositionVector::new();
 			let mut vector3 = PositionVector::new();
@@ -1275,7 +1315,70 @@ pub mod vector {
 			point.append_vector(vector3);
 
 			assert_eq!(
-				point.scalar_product(), 
+				point.dot_product(), 
+				None
+			);
+		}
+
+		#[test]
+		fn one_cross_product_returns_none() {
+			let mut vector1 = PositionVector::new();
+			
+			vector1.set_magnitude_and_angles(5.0, 53.0, 0.0);
+
+			let mut point = PointOfApplication::new();
+
+			point.append_vector(vector1);
+
+			assert_eq!(
+				point.vector_product(), 
+				None
+			);
+		}
+
+		#[test]
+		fn two_cross_product() {
+			let mut vector1 = PositionVector::new();
+			let mut vector2 = PositionVector::new();
+			
+			vector1.set_magnitude_and_angles(5.1, 53.0, 0.0);
+			vector2.set_magnitude_and_angles(4.1, 130.0, 0.0);
+
+			let mut point = PointOfApplication::new();
+
+			point.append_vector(vector1);
+			point.append_vector(vector2);
+
+			assert_eq!(
+				*point.vector_product().unwrap(), 
+				PositionVector{
+					magnitude: 20.0,
+					theta: 0.0, 
+					phi: 90.0, 
+					unit_vector: UnitVector{i: 0.0, j: 0.0, k: 20.0},
+					sigfigs: 2,
+					val_calc: ValueCalculated::MagAngle,
+				});
+		}
+
+		#[test]
+		fn three_cross_product_returns_none() {
+			let mut vector1 = PositionVector::new();
+			let mut vector2 = PositionVector::new();
+			let mut vector3 = PositionVector::new();
+			
+			vector1.set_magnitude_and_angles(5.0, 53.0, 0.0);
+			vector2.set_magnitude_and_angles(4.0, 130.0, 0.0);
+			vector3.set_magnitude_and_angles(4.0, 9.0, 0.0);
+
+			let mut point = PointOfApplication::new();
+
+			point.append_vector(vector1);
+			point.append_vector(vector2);
+			point.append_vector(vector3);
+
+			assert_eq!(
+				point.vector_product(), 
 				None
 			);
 		}

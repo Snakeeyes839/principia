@@ -1,13 +1,8 @@
 use std::process;
 use std::error::Error;
 use principia::vector;
-use iced::application;
-use iced::widget::{row, container, button, text, text_input};
-use iced::{Fill, Element};
-//use principia::sigfig;
-
-const WINDOW_INITIAL_WIDTH: u32 = 1000;
-const WINDOW_INITIAL_HEIGHT: u32 = 600;
+use iced::widget::{row, column, container, button, text, text_input};
+use iced::Fill;
 
 fn main() -> iced::Result {
     if let Err(e) = run() {
@@ -20,7 +15,6 @@ fn main() -> iced::Result {
 
 #[derive(Debug, Clone)]
 enum Message {
-  Pressed,
   AddPositionVector,
   UpdatedI(String),
   UpdatedJ(String),
@@ -28,7 +22,6 @@ enum Message {
 }
 
 struct Principia {
-    window_size: (u32, u32),
     test_value: String,
     has_vector: bool,
     vector: vector::PositionVector,
@@ -40,7 +33,6 @@ struct Principia {
 impl Default for Principia {
     fn default() -> Self {
         Self {
-            window_size: (WINDOW_INITIAL_WIDTH, WINDOW_INITIAL_HEIGHT),
             test_value: String::new(),
             has_vector: false,
             vector: vector::PositionVector::new(),
@@ -53,25 +45,29 @@ impl Default for Principia {
 
 impl Principia {
     fn view(&self) -> iced::Element<'_, Message> {
-        let mut content = row![
-                text(self.test_value.to_string()), 
-                button("Press Me").on_press(Message::AddPositionVector), 
-            ];
+        let mut column_content = column![
+            text(self.test_value.to_string()), 
+        ];
+
+        let mut row_content = row![
+            button("Press Me").on_press(Message::AddPositionVector), 
+        ];
 
         if self.has_vector {
-            content = content.push(text_input("0", &self.i).width(60).on_input(Message::UpdatedI));
-            content = content.push(text_input("0", &self.j).width(60).on_input(Message::UpdatedJ));
-            content = content.push(text_input("0", &self.k).width(60).on_input(Message::UpdatedK));
+            row_content = row_content.push(text_input("0", &self.i).width(60).on_input(Message::UpdatedI));
+            row_content = row_content.push(text_input("0", &self.j).width(60).on_input(Message::UpdatedJ));
+            row_content = row_content.push(text_input("0", &self.k).width(60).on_input(Message::UpdatedK));
         }
 
-        container(content).center_x(Fill)
+        column_content = column_content.push(row_content);
+
+        container(column_content).center_x(Fill)
                           .center_y(Fill)
                           .into()
     }
 
     fn update(&mut self, message: Message) {
         match message {
-            Message::Pressed => self.test_value = "PRESSED!".to_string(),
             Message::AddPositionVector => {
                 self.has_vector = true;
                 self.vector.set_unit_vector(1.0, 2.0, 3.0);
@@ -133,7 +129,7 @@ fn update_unit_vector_value(val_str: &String) -> Result<String, String> {
 fn try_string_to_f64(val_str: &String) -> f64 {
     match val_str.parse::<f64>() {
         Ok(num) => num,
-        _Err => 0.0,
+        _err => 0.0,
     }
 }
 

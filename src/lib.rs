@@ -450,6 +450,12 @@ pub mod vector {
 			v
 		}
 
+		// Reset sigfigs, this is necessary for instance where the vector is updated with values of higher sigfigs
+		// but the lesser sigfig value is not updated
+		fn reset_sigfigs(&mut self) {
+			self.sigfigs = 0;
+		}
+
 		fn update_sigfigs(&mut self, value: f64) {
 			let num_of_sigfigs = sigfig::get_sigfigs(value);
 
@@ -477,6 +483,7 @@ pub mod vector {
 		pub fn set_angles(&mut self, theta: f64, phi: f64) {
 			self.theta = theta;
 			self.phi = phi;
+			self.reset_sigfigs();
 			self.update_sigfigs(theta);
 			self.update_sigfigs(phi);
 			self.calc_unit_vector();
@@ -487,6 +494,7 @@ pub mod vector {
 			self.magnitude = magnitude.abs();
 			self.theta = theta;
 			self.phi = phi;
+			self.reset_sigfigs();
 			self.update_sigfigs(magnitude);
 			self.update_sigfigs(theta);
 			self.update_sigfigs(phi);
@@ -498,6 +506,7 @@ pub mod vector {
 			self.unit_vector.i = round_n_decimal_places(i, NUM_DECIMALS);
 			self.unit_vector.j = round_n_decimal_places(j, NUM_DECIMALS);
 			self.unit_vector.k = round_n_decimal_places(k, NUM_DECIMALS);
+			self.reset_sigfigs();
 			self.update_sigfigs(i);
 			self.update_sigfigs(j);
 			self.update_sigfigs(k);
@@ -744,7 +753,6 @@ pub mod vector {
 			Some(&self.product_vector)
 		}
 	}
-
 
 	// Tests
 	#[cfg(test)]

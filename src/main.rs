@@ -55,51 +55,87 @@ impl Chart<Message> for MyChart {
     fn build_chart<DB:DrawingBackend>(&self, _state: &Self::State, mut builder: ChartBuilder<DB>) {
         let (i, j, k) = self.vector.get_unit_vector();
 
+        let i = i as f32;
+        let j = j as f32;
+        let k = k as f32;
+
+        let x_axis = if i.is_sign_positive() {
+            (0.0..i+1.0).step(0.1)
+        } else {
+            (i-1.0..0.0).step(0.1)
+        };
+        let y_axis = if j.is_sign_positive() {
+            (0.0..j+1.0).step(0.1)
+        } else {
+            (j-1.0..0.0).step(0.1)
+        };
+        let z_axis = if k.is_sign_positive() {
+            (0.0..k+1.0).step(0.1)
+        } else {
+            (k-1.0..0.0).step(0.1)
+        };
+
         let mut builder = builder
-            .caption("caption", ("sans-serif", 50).into_font())
+            .caption("Position Vector", ("sans-serif", 20).into_font())
             .margin(5)
             .x_label_area_size(30)
             .y_label_area_size(30)
-            .build_cartesian_2d(-10f32..10f32, -10f32..10f32)
+            .build_cartesian_3d(x_axis, y_axis, z_axis)
             .expect("failed to build chart");
 
-        builder.configure_mesh()
+        builder.configure_axes()
                .draw()
-               .expect("failed to draw chart mesh");
+               .expect("failed to draw chart axes");
         
+        // Create the x-component
         builder
             .draw_series(LineSeries::new(
-                vec![(0.0, 0.0), (i as f32, 0.0)],
+                vec![(0.0, 0.0, 0.0), (i, 0.0, 0.0)],
                 &RED,
-            ))
-            .expect("failed to draw_series")
+            ).point_size(2))
+            .expect("failed to draw series")
             .label("x")
             .legend(|(x, y)| PathElement::new(vec![(x, y), (x + 20, y)], &RED));
-
+        
+        // Create the y-component
         builder
             .draw_series(LineSeries::new(
-                vec![(0.0, 0.0), (0.0, j as f32)],
+                //vec![(i, 0.0, 0.0), (i, j, 0.0)],
+                vec![(0.0, 0.0, 0.0), (0.0, j, 0.0)],
                 &BLUE,
-            ))
-            .expect("failed to draw_series")
+            ).point_size(2))
+            .expect("failed to draw series")
             .label("y")
             .legend(|(x, y)| PathElement::new(vec![(x, y), (x + 20, y)], &BLUE));
 
-        //builder
-        //    .draw_series(LineSeries::new(
-        //        vec![(0.0, 0.0, 0.0), (0.0, 0.0, k as f32)],
-        //        &GREEN,
-        //    ))
-        //    .expect("failed to draw_series")
-        //    .label("z")
-        //    .legend(|(x, y)| PathElement::new(vec![(x, y), (x + 20, y)], &GREEN));
-
+        // Create the z-component
         builder
             .draw_series(LineSeries::new(
-                vec![(0.0, 0.0), (i as f32, j as f32)],
+                //vec![(i, j, 0.0), (i, j, k)],
+                vec![(0.0, 0.0, 0.0), (0.0, 0.0, k)],
+                &GREEN,
+            ).point_size(2))
+            .expect("failed to draw series")
+            .label("z")
+            .legend(|(x, y)| PathElement::new(vec![(x, y), (x + 20, y)], &GREEN));
+            
+        // Create the vector
+        builder
+            .draw_series(LineSeries::new(
+                vec![(0.0, 0.0, 0.0), (i as f32, j as f32, k as f32)],
                 &BLACK,
-            ))
-            .expect("failed to draw_series")
+            ).point_size(4))
+            .expect("failed to draw series")
+            .label("vector")
+            .legend(|(x, y)| PathElement::new(vec![(x, y), (x + 20, y)], &BLACK));
+            
+        // Create the cross-product vector
+        builder
+            .draw_series(LineSeries::new(
+                vec![(0.0, 0.0, 0.0), (i as f32, j as f32, k as f32)],
+                &BLACK,
+            ).point_size(4))
+            .expect("failed to draw series")
             .label("vector")
             .legend(|(x, y)| PathElement::new(vec![(x, y), (x + 20, y)], &BLACK));
 
@@ -109,7 +145,6 @@ impl Chart<Message> for MyChart {
             .border_style(&BLACK)
             .draw()
             .expect("failed to configure series labels");
-
     }
 }
 
@@ -126,8 +161,8 @@ impl MyChart {
 
     fn view(&self) -> iced::Element<'_, Message> {
         let chart = ChartWidget::new(self)
-            .width(iced::Length::Fixed(600.0))
-            .height(iced::Length::Fixed(600.0));
+            .width(iced::Length::Fixed(650.0))
+            .height(iced::Length::Fixed(650.0));
 
         chart.into()
     }
@@ -137,18 +172,19 @@ impl Principia {
     fn view(&self) -> iced::Element<'_, Message> {
 
         let mut column_content = column![
-            text(self.test_value.to_string()), 
-            self.graph.view(),
+            text(self.test_value.to_string()),
         ];
 
         let mut row_content = row![
-            button("Press Me").on_press(Message::AddPositionVector), 
+            button("Create Vector").on_press(Message::AddPositionVector), 
         ];
 
         if self.has_vector {
             row_content = row_content.push(text_input("0", &self.i).width(60).on_input(Message::UpdatedI));
             row_content = row_content.push(text_input("0", &self.j).width(60).on_input(Message::UpdatedJ));
             row_content = row_content.push(text_input("0", &self.k).width(60).on_input(Message::UpdatedK));
+
+            column_content = column_content.push(self.graph.view());
         }
 
         column_content = column_content.push(row_content);

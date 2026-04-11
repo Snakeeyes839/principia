@@ -472,6 +472,14 @@ pub mod vector {
 			sigfig::reduce(&self.magnitude, &self.sigfigs)
 		}
 
+		pub fn get_unit_vector(self) -> (f64, f64, f64) {
+			let x = sigfig::reduce(&self.unit_vector.i, &self.sigfigs);
+			let y = sigfig::reduce(&self.unit_vector.j, &self.sigfigs);
+			let z = sigfig::reduce(&self.unit_vector.k, &self.sigfigs);
+
+			(x, y, z)
+		}
+
 		/// Set the magnitude of the Position Vector and recalculates the Unit Vector
 		pub fn set_magnitude(&mut self, magnitude: f64) {
 			self.magnitude = magnitude.abs();

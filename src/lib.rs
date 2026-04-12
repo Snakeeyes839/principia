@@ -1,290 +1,8 @@
-/// SigFigs takes a value and returns the number of significant figures that number contains
-///
-/// Currently SigFig only accepts floats and will only consider non-zero values after the decimal point significant
-/// 
-///
-pub mod sigfig {
-	use std::str::FromStr;
-
-	struct ValueComponents {
-		value_str: String,
-		decimal_offset: usize,
-		left_of_decimal_str: String,
-		right_of_decimal_str: String,
-	}
-
-	impl ValueComponents {
-		fn new() -> ValueComponents {	
-			ValueComponents {
-				value_str: String::new(),
-				decimal_offset: 0,
-				left_of_decimal_str: String::new(),
-				right_of_decimal_str: String::new(),
-			}
-		}
-	}
-
-	fn breakdown_value_to_components(value: f64) -> ValueComponents {
-		let mut components = ValueComponents::new();
-
-		// Turn the value to a string and find the decimal
-		components.value_str = value.abs().to_string();
-		components.decimal_offset = components.value_str.find(".").unwrap_or_else(|| components.value_str.len());
-		
-		// Breakdown String into before and after decimal
-		components.left_of_decimal_str = components.value_str[..components.decimal_offset].to_string();
-
-		if components.decimal_offset < components.value_str.len(){
-			components.right_of_decimal_str = components.value_str[components.decimal_offset+1..].to_string();
-		}
-
-		// If the left of the decimal place has 1 digit, check if it is 0.
-		// If its 0 set the before decimal string to an empty string, and
-		// the offset to 0, else do nothing
-		if components.decimal_offset <= 1  {
-  			if let Some(_) = components.left_of_decimal_str.find("0") {
-				  components.left_of_decimal_str = String::new();
-				  components.decimal_offset = 0;
-			}
-		}
-
-		components
-	}
-
-	fn sigfigs_left_of_decimal(string: String) -> usize {
-		let new_string = reduce_left_of_decimal(string);
-		new_string.len()
-	}
-
-	fn sigfigs_right_of_decimal(string: String) -> usize {
-		let new_string = reduce_right_of_decimal(string);
-		new_string.len()
-	}
-
-	fn reduce_left_of_decimal(mut string: String) -> String {
-		loop {
-			if string.ends_with("0") {
-				string = string[..string.len()-1].to_string();
-			} else {
-				return string;
-			}
-		}
-	}
-
-	fn reduce_right_of_decimal(mut string: String) -> String {
-		loop {
-			if string.starts_with("0") {
-				string = string[1..].to_string();
-			} else {
-				return string;
-			}
-		}
-	}
-
-	/// Get the number of significant figures of the value
-	pub fn get_sigfigs(value: f64) -> u32 {
-		let components = breakdown_value_to_components(value);
-		let left_sigfigs: usize;
-		let right_sigfigs: usize;
-
-		let total_sigfigs: usize;
-
-		// breakdown_value_to_components() should have a string of size 0 if
-		// there are no significant digits to the left or right of the decimal, any if there
-		// are nonzero values to the left or right we will set sigfigs to the len() and reduce
-		// the value as necessary below
-		left_sigfigs  = components.left_of_decimal_str.len();
-		right_sigfigs = components.right_of_decimal_str.len();			
-		
-		if left_sigfigs > 0 && right_sigfigs > 0 {
-			// A  left and right value means all numbers between are significant
-			total_sigfigs = left_sigfigs + right_sigfigs;
-
-		} else if left_sigfigs > 0 && right_sigfigs == 0 {
-			//  left values only means we reduce the right most zeroes and count the digits remaining
-			let left_str  = components.left_of_decimal_str;
-			total_sigfigs = sigfigs_left_of_decimal(left_str);
-
-		} else if left_sigfigs == 0 && right_sigfigs > 0 {
-			//  right values only means we reduce the left most zeroes and count the digits remaining
-			let right_str = components.right_of_decimal_str;
-			total_sigfigs = sigfigs_right_of_decimal(right_str);
-
-		} else {
-			total_sigfigs = 0;
-		}
-
-		total_sigfigs as u32
-	}
-
-	/// Reduce a value down to the number of significant figures specified
-	pub fn reduce(value: &f64, sigfigs: &u32) -> f64 {	
-		let components = breakdown_value_to_components(*value);
-
-		let is_neg = value.is_sign_negative();
-
-		let reduced_value: f64;
-		let offset = components.decimal_offset as u32;
-
-		if *value == 0.0 {
-			return 0.0;
-		}
-		
-		if offset == *sigfigs {
-			// With the number of sigfigs specified we only need to round the value
-			reduced_value = value.round();
-		} else if offset > *sigfigs {
-			// The integer value of the given value is larger than the sigfigs,
-			// reduce it, round it, and increase back to the proper size 
-			let pow = (offset - *sigfigs) as i32;
-			reduced_value = (value / (10.0_f64).powi(pow)).round() * (10.0_f64).powi(pow);
-		} else {
-			// The decimal place needs to be considered, but it gets tricky with left most zeros
-			// If the value is larger than sigfigs we need to adjust the value, round, and set
-			// it back to the proper size. otherwise we can just round the value
-			// TODO: Clean this code to be clearer, better written, and easier to read
-			if components.left_of_decimal_str.len() == 0 {
-				let pow: i32;
-				let rrv: f64; // rounded, reduced value
-
-				let reduced_right_value_str = &reduce_right_of_decimal(components.right_of_decimal_str.to_string());
-
-				if reduced_right_value_str.len() > *sigfigs as usize {
-					pow = reduced_right_value_str.len() as i32 - *sigfigs as i32;
-					rrv = (f64::from_str(reduced_right_value_str).unwrap() / (10.0_f64).powi(pow)).round() * (10.0_f64).powi(pow);
-
-				} else {
-					rrv = f64::from_str(reduced_right_value_str).unwrap().round();
-				}
-				
-				// This sets the reduced value to have the proper value in the decimal place
-				reduced_value = rrv / (10.0_f64).powi(components.right_of_decimal_str.len() as i32);
-			} else {
-				let pow = (*sigfigs - offset) as i32;
-				reduced_value = (value * (10.0_f64).powi(pow)).round() / (10.0_f64).powi(pow);
-			}
-		}
-		if is_neg && reduced_value.is_sign_positive() {
-			return reduced_value * -1.0;
-		}
-
-		reduced_value
-	}
-
-	#[cfg(test)]
-	mod tests {
-		use super::*;
-
-		#[test]
-		fn sigfig_0_0() {
-			assert_eq!(get_sigfigs(0.0), 0);
-		}
-
-		#[test]
-		fn sigfig_1() {
-			assert_eq!(get_sigfigs(1.), 1);
-		}
-
-		#[test]
-		fn sigfig_1000_00() {
-			assert_eq!(get_sigfigs(1000.00), 1);
-		}
-
-		#[test]
-		fn sigfig_1001() {
-			assert_eq!(get_sigfigs(1001.), 4);
-		}
-
-		#[test]
-		fn sigfig_100100() {
-			assert_eq!(get_sigfigs(100100.), 4);
-		}
-
-		#[test]
-		fn sigfig_100100_1() {
-			assert_eq!(get_sigfigs(100100.1), 7);
-		}
-
-		#[test]
-		fn sigfig_neg_666() {
-			assert_eq!(get_sigfigs(-666.), 3);
-		}
-
-		#[test]
-		fn sigfig_dec_899() {
-			assert_eq!(get_sigfigs(0.899), 3);
-		}
-
-		#[test]
-		fn sigfig_dec_000899() {
-			assert_eq!(get_sigfigs(0.000899), 3);
-		}
-
-		#[test]
-		fn sigfig_neg_dec_000899() {
-			assert_eq!(get_sigfigs(-0.000899), 3);
-		}
-
-		#[test]
-		fn reduce_sigfig_0_0() {
-			assert_eq!(reduce(&0.0, &3), 0.0);
-		}		
-
-		#[test]
-		fn reduce_sigfig_1() {
-			assert_eq!(reduce(&1., &2), 1.0);
-		}
-
-		#[test]
-		fn reduce_sigfig_8010_00() {
-			assert_eq!(reduce(&8010.00, &2), 8000.0);
-		}
-
-		#[test]
-		fn reduce_sigfig_7031() {
-			assert_eq!(reduce(&7031., &4), 7031.);
-		}
-
-		#[test]
-		fn reduce_sigfig_180100() {
-			assert_eq!(reduce(&180100., &1), 200000.0);
-		}
-
-		#[test]
-		fn reduce_sigfig_123600_1() {
-			assert_eq!(reduce(&123600.1, &3), 124000.0);
-		}
-
-		#[test]
-		fn reduce_sigfig_neg_666() {
-			assert_eq!(reduce(&-666., &2), -670.0);
-		}
-		
-		#[test]
-		fn reduce_sigfig_dec_000899() {
-			assert_eq!(reduce(&0.000899, &3), 0.000899);
-		}
-
-		#[test]
-		fn reduce_sigfig_neg_dec_899() {
-			assert_eq!(reduce(&-0.899, &1), -0.9);
-		}
-
-		#[test]
-		fn reduce_sigfig_neg_36_000899() {
-			assert_eq!(reduce(&-36.0899, &4), -36.09);
-		}
-
-		#[test]
-		fn reduce_sigfig_neg_500_009() {
-			assert_eq!(reduce(&-500.009, &1), -500.0);
-		}
-	}
-}
+use sigfigs;
 
 /// The Physical Vectors Module deals with Position Vectors and the Arithmetic that goes with them
 pub mod vector {
-	use super::sigfig;
+	use crate::sigfigs;
 	use std::fmt;
 	use std::ops::Add;
 	use std::ops::Sub;
@@ -371,18 +89,18 @@ pub mod vector {
 			let unit_vector: UnitVector;
 
 			match self.val_calc {
-				ValueCalculated::MagAngle => { mag = sigfig::reduce(&self.magnitude, &self.sigfigs);
-											   theta = sigfig::reduce(&self.theta, &self.sigfigs); 
-											   phi = sigfig::reduce(&self.phi, &self.sigfigs); 
+				ValueCalculated::MagAngle => { mag = sigfigs::reduce(self.magnitude, self.sigfigs);
+											   theta = sigfigs::reduce(self.theta, self.sigfigs); 
+											   phi = sigfigs::reduce(self.phi, self.sigfigs); 
 											   unit_vector = self.unit_vector;
 											 },
 				ValueCalculated::UnitVec =>  { mag = self.magnitude;
 											   theta = self.theta; 
 											   phi = self.phi; 
 											   unit_vector = UnitVector {
-																i: sigfig::reduce(&self.unit_vector.i, &self.sigfigs),
-																j: sigfig::reduce(&self.unit_vector.j, &self.sigfigs),
-																k: sigfig::reduce(&self.unit_vector.k, &self.sigfigs),
+																i: sigfigs::reduce(self.unit_vector.i, self.sigfigs),
+																j: sigfigs::reduce(self.unit_vector.j, self.sigfigs),
+																k: sigfigs::reduce(self.unit_vector.k, self.sigfigs),
 															 };
 											 },
 				ValueCalculated::NoCalc => {mag = self.magnitude;
@@ -420,7 +138,7 @@ pub mod vector {
 				other.sigfigs
 			};
 
-			sigfig::reduce(&scalar, &sigfigs)
+			sigfigs::reduce(scalar, sigfigs)
 		}
 
 		pub fn cross(&self, other: &PositionVector) -> PositionVector {
@@ -436,9 +154,9 @@ pub mod vector {
 			let j = (self.unit_vector.k * other.unit_vector.i) - (self.unit_vector.i * other.unit_vector.k);
 			let k = (self.unit_vector.i * other.unit_vector.j) - (self.unit_vector.j * other.unit_vector.i);
 
-			let i = sigfig::reduce(&i, &sigfigs);
-			let j = sigfig::reduce(&j, &sigfigs);
-			let k = sigfig::reduce(&k, &sigfigs);
+			let i = sigfigs::reduce(i, sigfigs);
+			let j = sigfigs::reduce(j, sigfigs);
+			let k = sigfigs::reduce(k, sigfigs);
 			
 			let mut v = PositionVector::new();
 			v.set_unit_vector(i, j, k);
@@ -457,7 +175,7 @@ pub mod vector {
 		}
 
 		fn update_sigfigs(&mut self, value: f64) {
-			let num_of_sigfigs = sigfig::get_sigfigs(value);
+			let num_of_sigfigs = sigfigs::get_sigfigs(value);
 
 			if num_of_sigfigs == 0 {
 				return;
@@ -469,13 +187,13 @@ pub mod vector {
 		}
 
 		pub fn get_magnitude(self) -> f64 {
-			sigfig::reduce(&self.magnitude, &self.sigfigs)
+			sigfigs::reduce(self.magnitude, self.sigfigs)
 		}
 
 		pub fn get_unit_vector(self) -> (f64, f64, f64) {
-			let x = sigfig::reduce(&self.unit_vector.i, &self.sigfigs);
-			let y = sigfig::reduce(&self.unit_vector.j, &self.sigfigs);
-			let z = sigfig::reduce(&self.unit_vector.k, &self.sigfigs);
+			let x = sigfigs::reduce(self.unit_vector.i, self.sigfigs);
+			let y = sigfigs::reduce(self.unit_vector.j, self.sigfigs);
+			let z = sigfigs::reduce(self.unit_vector.k, self.sigfigs);
 
 			(x, y, z)
 		}

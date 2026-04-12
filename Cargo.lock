@@ -2677,6 +2677,7 @@ dependencies = [
  "iced",
  "plotters",
  "plotters-iced2",
+ "sigfigs",
 ]
 
 [[package]]
@@ -2980,6 +2981,12 @@ name = "shlex"
 version = "1.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0fda2ff0d084019ba4d7c6f371c95d8fd75ce3524c3cb8fb653a3023f6323e64"
+
+[[package]]
+name = "sigfigs"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "470e17179eefc2f4e9683598a8e9abea6dda3fc4b9d9b887784c8d32907d1639"
 
 [[package]]
 name = "signal-hook-registry"
